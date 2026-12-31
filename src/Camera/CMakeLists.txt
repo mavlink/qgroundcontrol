@@ -3,9 +3,8 @@
 # MAVLink camera control and video stream management
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         CameraMetaData.cc
         CameraMetaData.h
         MavlinkCameraControlInterface.cc
@@ -21,8 +20,6 @@ target_sources(
         VehicleCameraControl.cc
         VehicleCameraControl.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # Camera Metadata Resources

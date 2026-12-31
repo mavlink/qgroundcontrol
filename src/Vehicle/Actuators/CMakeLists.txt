@@ -3,9 +3,8 @@
 # Motor, servo, and actuator configuration and testing
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         ActuatorActions.cc
         ActuatorActions.h
         ActuatorOutputs.cc
@@ -38,5 +37,3 @@ set_source_files_properties(
     PROPERTIES
         SKIP_UNITY_BUILD_INCLUSION ON
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

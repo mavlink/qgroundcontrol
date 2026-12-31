@@ -1,5 +1,5 @@
 target_link_libraries(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         QGCClock
         QGCTiming

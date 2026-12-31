@@ -3,16 +3,20 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QFile>
 #include <QtCore/QMutexLocker>
+#include <QtCore/QRandomGenerator>
 #include <QtCore/QSet>
 #include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
+#include <QtCore/QUuid>
 #include <QtQuickControls2/QQuickStyle>
 
 #include "LogManager.h"
@@ -33,6 +37,7 @@ QGC_LOGGING_CATEGORY(UnitTestListLog, "Test.UnitTestList")
 
 namespace {
 
+const auto kProcessStart = std::chrono::steady_clock::now();
 std::atomic<QtMessageHandler> s_previousHandler{nullptr};
 std::atomic<bool> s_capturingStartup{false};
 QBasicMutex s_startupWarningsMutex;
@@ -139,10 +144,42 @@ int runTests(const QStringList& unitTests, int iterations, const QString& output
         return EXIT_FAILURE;
     }
 
-    const QStringList testsToRun = selectedTestNames(unitTests, labelFilter);
+    QStringList testsToRun = selectedTestNames(unitTests, labelFilter);
     if (testsToRun.isEmpty()) {
         qCWarning(UnitTestListLog) << "No tests match the labels" << labelFilter.join(", ");
         return EXIT_FAILURE;
+    }
+
+    const QString order = qEnvironmentVariable("QGC_TEST_ORDER");
+    if (order == QStringLiteral("reverse")) {
+        std::ranges::reverse(testsToRun);
+    } else if (!order.isEmpty()) {
+        bool valid = false;
+        const quint32 seed = order.toUInt(&valid);
+        if (!valid) {
+            qCWarning(UnitTestListLog) << "QGC_TEST_ORDER must be reverse or an unsigned seed";
+            return EXIT_FAILURE;
+        }
+        QRandomGenerator random(seed);
+        for (qsizetype n = testsToRun.size(); n > 1; --n) {
+            testsToRun.swapItemsAt(n - 1, random.bounded(static_cast<quint32>(n)));
+        }
+    }
+
+    QFile timings;
+    const QString directory = qEnvironmentVariable("QGC_TEST_TIMINGS");
+    if (!directory.isEmpty()) {
+        timings.setFileName(QDir(directory).filePath(QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral(".jsonl")));
+        if (!QDir().mkpath(directory) || !timings.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+            qCWarning(UnitTestListLog) << "Cannot create timing file in" << directory << timings.errorString();
+            return EXIT_FAILURE;
+        }
+        const auto startup = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - kProcessStart);
+        const QByteArray line = "{\"startupMs\":" + QByteArray::number(static_cast<qint64>(startup.count())) + "}\n";
+        if (timings.write(line) != line.size() || !timings.flush()) {
+            qCWarning(UnitTestListLog) << "Cannot write timing file" << timings.errorString();
+            return EXIT_FAILURE;
+        }
     }
 
     // Serve synthetic tiles on tile cache misses so no test ever hits the network.
@@ -159,11 +196,30 @@ int runTests(const QStringList& unitTests, int iterations, const QString& output
     for (int i = 0; i < iterations; ++i) {
         int failures = 0;
 
+        QStringList replay;
+        if (shard.count > 0) {
+            replay.append(QStringLiteral("--unittest-shard:%1/%2").arg(shard.index).arg(shard.count));
+        }
         for (const QString& test : testsToRun) {
-            const int testFailures = UnitTestRunner::run(test, outputFile, shard, selectedFunctions(unitTests, test));
+            const QStringList functions = selectedFunctions(unitTests, test);
+            if (functions.isEmpty()) {
+                replay.append(QStringLiteral("--unittest:") + test);
+            } else {
+                for (const QString& function : functions) {
+                    replay.append(QStringLiteral("\"--unittest:%1::%2\"").arg(test, function));
+                }
+            }
+            const int testFailures = UnitTestRunner::run(test, outputFile, shard, functions, timings.isOpen() ? &timings : nullptr);
+            if (timings.isOpen() && !timings.flush()) {
+                qCWarning(UnitTestListLog) << "Cannot flush timing file" << timings.errorString();
+                result = EXIT_FAILURE;
+            }
             failures += testFailures;
-            if ((testFailures != 0) && (testsToRun.size() > 1)) {
-                (void) std::fprintf(stdout, "Rerun \"%s\" --unittest:%s --allow-multiple\n", qPrintable(QCoreApplication::applicationFilePath()), qPrintable(test));
+            if (testFailures != 0) {
+                if (!order.isEmpty()) {
+                    (void) std::fprintf(stdout, "QGC_TEST_ORDER=%s, replay in the order shown with QGC_TEST_ORDER unset\n", qPrintable(order));
+                }
+                (void) std::fprintf(stdout, "Rerun \"%s\" %s --allow-multiple\n", qPrintable(QCoreApplication::applicationFilePath()), qPrintable(replay.join(' ')));
                 (void) std::fflush(stdout);
             }
         }

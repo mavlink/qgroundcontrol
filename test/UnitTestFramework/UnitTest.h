@@ -138,7 +138,7 @@ protected:
     std::pair<Vehicle*, MockLink*> connectAdditionalVehicle(const std::function<MockLink*()>& start);
 
     /// The vehicles that the test connected. cleanup() only disconnects the additional ones.
-    MockVehicleFixture& mockVehicles() { return *_mockVehicles; }
+    MockVehicleFixture& mockVehicles();
 
     void startLogCapture() override;
     void stopLogCapture() override;
@@ -162,7 +162,7 @@ private:
     static bool _registerTest(const QString& name, bool standalone, const QMetaObject& metaObject, std::unique_ptr<UnitTest> (*create)());
 
     QHash<const Fact*, QVariant> _settingsBeforeTest;
-    const std::unique_ptr<MockVehicleFixture> _mockVehicles;
+    std::unique_ptr<MockVehicleFixture> _mockVehicles;
     bool _unitTestRun = false;
     bool _initCalled = false;
     bool _cleanupCalled = false;

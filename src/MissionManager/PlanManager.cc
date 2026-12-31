@@ -14,8 +14,6 @@
 
 QGC_LOGGING_CATEGORY(PlanManagerLog, "PlanManager.PlanManager")
 
-PlanManager::Timings PlanManager::timings;
-
 namespace {
 
 // MAV_CMD_DO_SET_ACTUATOR sends actuators 5/6 (-1..1) in MISSION_ITEM_INT x/y scaled by 1e7, INT32_MAX to ignore.
@@ -50,7 +48,6 @@ PlanManager::PlanManager(Vehicle* vehicle, MAV_MISSION_TYPE planType)
     : QObject(vehicle)
     , _vehicle(vehicle)
     , _planType(planType)
-    , _ackTimeoutTimer(nullptr)
     , _expectedAck(AckNone)
     , _transactionInProgress(TransactionNone)
     , _resumeMission(false)
@@ -58,12 +55,7 @@ PlanManager::PlanManager(Vehicle* vehicle, MAV_MISSION_TYPE planType)
     , _missionItemCountToRead(-1)
     , _currentMissionIndex(-1)
     , _lastCurrentIndex(-1)
-{
-    _ackTimeoutTimer = new QTimer(this);
-    _ackTimeoutTimer->setSingleShot(true);
-
-    connect(_ackTimeoutTimer, &QTimer::timeout, this, &PlanManager::_ackTimeout);
-}
+{}
 
 PlanManager::~PlanManager() {}
 
@@ -273,26 +265,9 @@ void PlanManager::_ackTimeout(void)
 
 void PlanManager::_startAckTimeout(AckType_t ack)
 {
-    switch (ack) {
-    case AckMissionItem:
-        // We are actively trying to get the mission item, so we don't want to wait as long.
-        _ackTimeoutTimer->setInterval(timings.retryTimeout);
-        break;
-    case AckNone:
-        // FALLTHROUGH
-    case AckMissionCount:
-        // FALLTHROUGH
-    case AckMissionRequest:
-        // FALLTHROUGH
-    case AckMissionClearAll:
-        // FALLTHROUGH
-    case AckGuidedItem:
-        _ackTimeoutTimer->setInterval(timings.ackTimeout);
-        break;
-    }
-
     _expectedAck = ack;
-    _ackTimeoutTimer->start();
+    // Retry active item requests sooner than passive waits for the vehicle.
+    _ackDeadline.schedule(ack == AckMissionItem ? kRetryTimeout : kAckTimeout, [this]() { _ackTimeout(); });
 }
 
 /// Checks the received ack against the expected ack. If they match the ack timeout timer will be stopped.
@@ -301,7 +276,7 @@ bool PlanManager::_checkForExpectedAck(AckType_t receivedAck)
 {
     if (receivedAck == _expectedAck) {
         _expectedAck = AckNone;
-        _ackTimeoutTimer->stop();
+        _ackDeadline.cancel();
         return true;
     } else {
         if (_expectedAck == AckNone) {

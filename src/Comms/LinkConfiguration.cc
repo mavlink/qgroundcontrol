@@ -1,15 +1,16 @@
 #include "LinkConfiguration.h"
 
+#include "BluetoothConfiguration.h"
+#include "LinkInterface.h"
+#include "LogReplayConfiguration.h"
 #include "QGCLoggingCategory.h"
-#ifndef QGC_NO_SERIAL_LINK
-#include "SerialLink.h"
-#endif
-#include "BluetoothLink.h"
-#include "LogReplayLink.h"
 #include "TCPLink.h"
 #include "UDPLink.h"
 #ifdef QGC_ENABLE_MOCKLINK
-#include "MockLink.h"
+#include "MockConfiguration.h"
+#endif
+#ifndef QGC_NO_SERIAL_LINK
+#include "SerialLink.h"
 #endif
 
 QGC_LOGGING_CATEGORY(LinkConfigurationLog, "Comms.LinkConfiguration")

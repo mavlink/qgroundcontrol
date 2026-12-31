@@ -161,6 +161,10 @@ parse:
     # -------------------------------------------------------------------------
     # QGC Commands
     # -------------------------------------------------------------------------
+    qgc_add_module:
+      kwargs:
+        SOURCES: *each_on_own_line
+
     qgc_add_big_resources:
       pargs: 2
       kwargs:
@@ -168,6 +172,13 @@ parse:
         BASE: 1
         OUTPUT_TARGETS: 1
         FILES: *each_on_own_line
+
+    qgc_add_test_group:
+      pargs: 1
+      kwargs:
+        DIRECTORIES: +
+        LIBRARIES: +
+        INCLUDES: +
 
     add_qgc_test:
       pargs:
@@ -441,7 +452,7 @@ parse:
         SOURCES: *one_per_line
         OUTPUT_DIRECTORY: 1
 
-    qt_add_qml_module:
+    qt_add_qml_module: &qml_module
       pargs:
         nargs: 1
         flags: [STATIC, SHARED, NO_PLUGIN, NO_GENERATE_PLUGIN_SOURCE, NO_CACHEGEN, NO_LINT, NO_RESOURCE_TARGET_PATH]
@@ -461,6 +472,8 @@ parse:
         OPTIONAL_IMPORTS: *each_on_own_line
         DEPENDENCIES: *each_on_own_line
         PAST_MAJOR_VERSIONS: +
+
+    qgc_add_qml_module: *qml_module
 
     qt_add_resources:
       pargs:

@@ -146,7 +146,6 @@ public:
     /// overlay bindings until the downstream plumbing is removed (step 8).
     int pendingCount() const { return 0; }
 
-#ifdef QGC_UNITTEST_BUILD
     /// Test hook: runs capped update passes synchronously to completion.
     /// The caps guarantee every pass makes progress, so this terminates.
     void drainUpdates()
@@ -156,7 +155,6 @@ public:
             update();
         } while ((_addsDeferred || _removalsDeferred) && (--guard > 0));
     }
-#endif
 
 signals:
     void patchAdded(const TileMath::TileKey& key);

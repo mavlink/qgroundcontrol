@@ -12,6 +12,10 @@ target_sources(
     PRIVATE
         VideoManager.cc
         VideoManager.h
+        VideoReceiverQmlTypes.h
+        Receiver/VideoBackend.cc
+        Receiver/VideoBackendInit.cc
+        Receiver/VideoBackendInit.h
         Recording/SubtitleWriter.cc
         Recording/SubtitleWriter.h
         Recording/VideoRecordingService.cc
@@ -34,7 +38,7 @@ target_sources(
 
 target_include_directories(
     QGCCore
-    PRIVATE
+    PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/Recording
         ${CMAKE_CURRENT_SOURCE_DIR}/Streams
@@ -50,4 +54,18 @@ if(QGC_ENABLE_FFMPEG_VIDEO)
 endif()
 add_subdirectory(Qml)
 
-target_link_libraries(QGCCore PRIVATE VideoManagerModule)
+target_link_libraries(
+    QGCCore
+    PUBLIC QGCVideoReceiver
+    PRIVATE
+        VideoManagerModule
+        QGCQtMultimediaVideo
+)
+# The factory is the only application source selecting concrete receiver implementations.
+set_source_files_properties(
+    Receiver/VideoBackend.cc
+    TARGET_DIRECTORY
+    QGCCore
+    PROPERTIES
+        COMPILE_DEFINITIONS "$<$<TARGET_EXISTS:QGCFFmpegVideo>:QGC_FFMPEG_VIDEO>;$<$<TARGET_EXISTS:QGCGStreamerVideo>:QGC_GST_STREAMING>"
+)

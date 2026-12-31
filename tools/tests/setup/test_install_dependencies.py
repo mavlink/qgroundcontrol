@@ -480,7 +480,8 @@ def test_install_build_tools_puts_the_environment_first_on_path(
     assert (f"activate it with . {scripts}/activate" in capsys.readouterr().out) is not ci
 
 
-def test_install_windows_nsis_dry_run() -> None:
+def test_install_windows_nsis_dry_run(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("PROGRAMFILES(X86)", str(tmp_path))
     with (
         patch.object(_windows._c, "download_file", return_value=True) as dl,
         patch.object(_windows._c, "run_command", return_value=True) as rc,
@@ -497,7 +498,10 @@ def test_install_windows_nsis_dry_run() -> None:
         ("install_windows_vulkan", "WINDOWS_VULKAN_URL", "WINDOWS_VULKAN_SHA256"),
     ],
 )
-def test_windows_installers_are_pinned_and_verified(install: str, url: str, sha256: str) -> None:
+def test_windows_installers_are_pinned_and_verified(
+    install: str, url: str, sha256: str, monkeypatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("PROGRAMFILES(X86)", str(tmp_path))
     pinned_url = getattr(_windows, url)
     assert "latest" not in pinned_url
     with patch.object(_windows._c, "download_file", return_value=False) as dl:

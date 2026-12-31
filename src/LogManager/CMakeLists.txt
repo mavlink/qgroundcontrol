@@ -12,7 +12,7 @@ qt_add_library(
     LogManager.h
 )
 
-qt_add_qml_module(
+qgc_add_qml_module(
     QGCLogManager
     URI QGroundControl.LogManager
     VERSION 1.0
@@ -44,7 +44,8 @@ target_link_libraries(
 # so its type registrations end up in the executable.
 target_link_libraries(
     QGCCore
-    PRIVATE
-        QGCLogManager
-        QGCLogManagerplugin
+    PUBLIC QGCLogManager
+    PRIVATE QGCLogManagerplugin
 )
+
+qgc_configure_local_targets()

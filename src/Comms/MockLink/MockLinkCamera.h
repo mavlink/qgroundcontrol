@@ -5,12 +5,14 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
+#include <QtCore/QPointer>
 
 #include "MAVLinkLib.h"
 #include "MockConfiguration.h"
 #include "QGCMutex.h"
 
 class MockLink;
+class RuntimeScheduler;
 
 /// \brief Simulates MAVLink Camera Protocol v2 components for MockLink.
 ///
@@ -137,6 +139,7 @@ public:
     bool streamTransmitted(uint8_t compId, uint8_t streamId);
 
     /// Puts camera @p compId on a gimbal, before the camera is asked for its information.
+    void setZoomClock(RuntimeScheduler& clock);
     void setGimbalDeviceId(uint8_t compId, uint8_t gimbalDeviceId);
 
 private:
@@ -165,7 +168,8 @@ private:
 
     CameraState* _findCamera(uint8_t compId) QGC_REQUIRES(_camerasMutex);
     /// Moves @p cam's zoom level on by the continuous zoom since it was last brought up to date.
-    static void _advanceContinuousZoom(CameraState* cam);
+    qint64 _zoomNowMs() const QGC_REQUIRES(_camerasMutex);
+    void _advanceContinuousZoom(CameraState* cam) QGC_REQUIRES(_camerasMutex);
     /// The VIDEO_STREAM_STATUS_FLAGS of the thermal stream.
     uint16_t _thermalStreamFlags() const;
     static const char* _imageCaptureStatusToString(uint8_t status);
@@ -187,4 +191,5 @@ private:
     ///   - Worker thread: run10HzTasks() reading capture status and updating capture counts
     ///   Race example: Main sets singleShotStartMs while Worker checks it for completion
     QGCMutex _camerasMutex;
+    QPointer<RuntimeScheduler> _zoomClock QGC_GUARDED_BY(_camerasMutex);
 };

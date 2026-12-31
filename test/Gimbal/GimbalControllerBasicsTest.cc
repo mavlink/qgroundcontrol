@@ -9,6 +9,7 @@
 #include <QtTest/QTest>
 
 #include "Fact.h"
+#include "Fixtures/VehicleTime.h"
 #include "Gimbal.h"
 #include "GimbalController.h"
 #include "GimbalControllerSettings.h"
@@ -398,6 +399,7 @@ void GimbalControllerBasicsTest::_testCenterAndTilt90YawLock()
 void GimbalControllerBasicsTest::_testJoystickRateSlots()
 {
     GimbalController* const controller = gimbalController();
+    auto& clock = useManualClock(ClockTarget::Gimbal);
     Gimbal* const gimbal = activeGimbal();
     MockLinkGimbal* const mock = mockGimbal();
     const float speed = SettingsManager::instance()->gimbalControllerSettings()->joystickButtonsSpeed()->rawValue().toFloat();
@@ -415,6 +417,7 @@ void GimbalControllerBasicsTest::_testJoystickRateSlots()
 
     // While one axis is moving the resend timer keeps the autopilot fed
     count = cmd.count;
+    QVERIFY(clock.advanceBy(GimbalController::kRateResend));
     QVERIFY_TRUE_WAIT(mock->lastSetAttitudeCommand().count > count, TestTimeout::mediumMs());
 
     controller->gimbalPitchStart(-1);
@@ -432,7 +435,9 @@ void GimbalControllerBasicsTest::_testJoystickRateSlots()
 
     // Both axes stopped: no further resends
     const int afterStop = mock->lastSetAttitudeCommand().count;
-    QVERIFY(!QTest::qWaitFor([mock, afterStop]() { return mock->lastSetAttitudeCommand().count > afterStop; }, noCommandWindowMs()));
+    QVERIFY(clock.advanceBy(5 * GimbalController::kRateResend));
+    TestFixtures::deliverPendingMessages(*_mockLink);
+    QCOMPARE(mock->lastSetAttitudeCommand().count, afterStop);
 }
 
 void GimbalControllerBasicsTest::_testControlLostWhileTurning_data()
@@ -562,6 +567,7 @@ void GimbalControllerBasicsTest::_testJoystickLostWhileTurning()
 void GimbalControllerBasicsTest::_testRateCommand()
 {
     GimbalController* const controller = gimbalController();
+    auto& clock = useManualClock(ClockTarget::Gimbal);
     Gimbal* const gimbal = activeGimbal();
     MockLinkGimbal* const mock = mockGimbal();
 
@@ -592,7 +598,9 @@ void GimbalControllerBasicsTest::_testRateCommand()
     controller->sendGimbalRate(0.0f, 0.0f);
     QVERIFY_TRUE_WAIT(_near(mock->lastSetAttitudeCommand().pitchRateDegS, 0.0f) && _near(mock->lastSetAttitudeCommand().yawRateDegS, 0.0f), TestTimeout::mediumMs());
     const int afterStop = mock->lastSetAttitudeCommand().count;
-    QVERIFY(!QTest::qWaitFor([mock, afterStop]() { return mock->lastSetAttitudeCommand().count > afterStop; }, noCommandWindowMs()));
+    QVERIFY(clock.advanceBy(5 * GimbalController::kRateResend));
+    TestFixtures::deliverPendingMessages(*_mockLink);
+    QCOMPARE(mock->lastSetAttitudeCommand().count, afterStop);
 }
 
 UT_REGISTER_TEST(GimbalControllerBasicsTest)

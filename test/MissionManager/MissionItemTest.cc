@@ -1,12 +1,14 @@
 #include "MissionItemTest.h"
 
 #include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
 #include <QtTest/QSignalSpy>
 
 #include "Fact.h"
 #include "MissionItem.h"
 #include "MultiSignalSpy.h"
 #include "PlanMasterController.h"
+#include "PropertyTesting.h"
 #include "SimpleMissionItem.h"
 #include "TestFixtures.h"
 #include "UnitTestCoords.h"
@@ -362,21 +364,69 @@ void MissionItemTest::_testSimpleLoadFromJson()
     _checkExpectedMissionItem(simpleMissionItem.missionItem());
 }
 
+void MissionItemTest::_testSaveToJson_data()
+{
+    QTest::addColumn<QJsonObject>("input");
+    QTest::addColumn<bool>("allNaNs");
+    QTest::newRow("v1") << _createV1Json() << false;
+    QTest::newRow("v2") << _createV2Json() << false;
+    QTest::newRow("v3") << _createV3Json() << false;
+    QTest::newRow("v3-null") << _createV3Json(true) << true;
+}
+
 void MissionItemTest::_testSaveToJson()
 {
-    MissionItem missionItem;
-    QString errorString;
-    QJsonObject jsonObject = _createV3Json(false /* allNaNs */);
-    QVERIFY(missionItem.load(jsonObject, _seq, errorString));
-    missionItem.save(jsonObject);
-    QCOMPARE(jsonObject.contains(MissionItem::_jsonCoordinateKey), false);
-    QVERIFY(missionItem.load(jsonObject, _seq, errorString));
-    _checkExpectedMissionItem(missionItem, false /* allNaNs */);
-    jsonObject = _createV3Json(true /* allNaNs */);
-    QVERIFY(missionItem.load(jsonObject, _seq, errorString));
-    missionItem.save(jsonObject);
-    QVERIFY(missionItem.load(jsonObject, _seq, errorString));
-    _checkExpectedMissionItem(missionItem, true /* allNaNs */);
+    QFETCH(QJsonObject, input);
+    QFETCH(bool, allNaNs);
+    MissionItem item;
+    QString error;
+    QVERIFY2(item.load(input, _seq, error), qPrintable(error));
+    QJsonObject saved;
+    item.save(saved);
+    QJsonObject expected = _createV3Json(allNaNs);
+    expected.insert(MissionItem::_jsonDoJumpIdKey, _seq);
+    QCOMPARE(saved, expected);
+
+    MissionItem restored;
+    QVERIFY2(restored.load(saved, _seq, error), qPrintable(error));
+    _checkExpectedMissionItem(restored, allNaNs);
+}
+
+void MissionItemTest::_testJsonRoundTrip()
+{
+    RC_QT_PROP("mission items round trip through plan JSON", [] {
+        const int sequence = *rc::gen::inRange(1, 1000);
+        const auto command = *rc::gen::element(MAV_CMD_NAV_WAYPOINT, MAV_CMD_NAV_LOITER_TIME);
+        const auto frame = *rc::gen::element(MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_RELATIVE_ALT, MAV_FRAME_GLOBAL_TERRAIN_ALT);
+        const double hold = *rc::gen::inRange(0, 600);
+        const double radius = *rc::gen::inRange(0, 100);
+        const double pass = *rc::gen::inRange(-100, 101);
+        const double yaw = *rc::gen::inRange(0, 360);
+        const double lat = *rc::qgc::latitude();
+        const double lon = *rc::qgc::longitude();
+        const double alt = *rc::qgc::altitude();
+        const bool autoContinue = *rc::gen::arbitrary<bool>();
+        const MissionItem item(sequence, command, frame, hold, radius, pass, yaw, lat, lon, alt, autoContinue, false);
+        QJsonObject saved;
+        item.save(saved);
+        const QByteArray bytes = QJsonDocument(saved).toJson(QJsonDocument::Compact);
+
+        MissionItem restored;
+        QString error;
+        RC_ASSERT(restored.load(QJsonDocument::fromJson(bytes).object(), sequence, error));
+        RC_ASSERT(restored.sequenceNumber() == sequence);
+        RC_ASSERT(restored.doJumpId() == sequence);
+        RC_ASSERT(restored.command() == command);
+        RC_ASSERT(restored.frame() == frame);
+        RC_ASSERT(restored.autoContinue() == autoContinue);
+        RC_ASSERT(restored.param1() == hold);
+        RC_ASSERT(restored.param2() == radius);
+        RC_ASSERT(restored.param3() == pass);
+        RC_ASSERT(restored.param4() == yaw);
+        RC_ASSERT(restored.param5() == lat);
+        RC_ASSERT(restored.param6() == lon);
+        RC_ASSERT(restored.param7() == alt);
+    });
 }
 
 QJsonObject MissionItemTest::_createV1Json()

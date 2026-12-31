@@ -159,7 +159,7 @@ qt_add_resources(
         "${SDL_GAMECONTROLLERDB_PATH}"
 )
 
-target_link_libraries(QGCCore PRIVATE QGCSDL)
+target_link_libraries(QGCCore PUBLIC QGCSDL)
 
 if(ANDROID)
     set_property(
@@ -167,4 +167,8 @@ if(ANDROID)
         APPEND
         PROPERTY QT_ANDROID_EXTRA_LIBS "$<TARGET_FILE:SDL3-shared>"
     )
+endif()
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
 endif()

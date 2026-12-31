@@ -1,6 +1,6 @@
 qt_add_library(ToolbarModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     ToolbarModule
     URI QGroundControl.Toolbar
     VERSION 1.0
@@ -109,3 +109,5 @@ qt_add_resources(
         "${CMAKE_SOURCE_DIR}/resources/gcscontrolIndicator/gcscontrol_gcs.svg"
         "${CMAKE_SOURCE_DIR}/resources/gcscontrolIndicator/gcscontrol_line.svg"
 )
+
+qgc_configure_local_targets()

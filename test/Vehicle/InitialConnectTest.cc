@@ -1,9 +1,6 @@
 #include "InitialConnectTest.h"
 
-#include <optional>
-
 #include <QtCore/QRegularExpression>
-#include <QtCore/qscopeguard.h>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
@@ -11,13 +8,12 @@
 #include "Fixtures/VehicleTime.h"
 #include "GeoFenceManager.h"
 #include "MavlinkSettings.h"
-#include "MissionManager.h"
 #include "MockConfiguration.h"
 #include "MockLink.h"
 #include "MockLinkFTP.h"
-#include "MockLinkMissionItemHandler.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
+#include "PlanManager.h"
 #include "RallyPointManager.h"
 #include "SettingsManager.h"
 #include "StandardModes.h"
@@ -25,6 +21,25 @@
 #include "Vehicle.h"
 
 namespace {
+
+void expirePlanRequests(ManualScheduler& clock, MockLink& link, const QList<MAV_MISSION_TYPE>& blockedPlans)
+{
+    for (const auto type : blockedPlans) {
+        const auto received = [&link, type]() {
+            link.waitForWorkerIdle();
+            return link.receivedMissionRequestListCount(type);
+        };
+        for (int attempt = 1; attempt <= PlanManager::_maxRetryCount + 1; ++attempt) {
+            QTRY_COMPARE_WITH_TIMEOUT(received(), attempt, TestTimeout::mediumMs());
+            QVERIFY(clock.advanceToNext(PlanManager::kAckTimeout));
+        }
+    }
+    TestFixtures::deliverPendingMessages(link);
+    for (const auto type : {MAV_MISSION_TYPE_MISSION, MAV_MISSION_TYPE_FENCE, MAV_MISSION_TYPE_RALLY}) {
+        QCOMPARE(link.receivedMissionRequestListCount(type), blockedPlans.contains(type) ? PlanManager::_maxRetryCount + 1 : 1);
+    }
+    QCOMPARE(clock.pendingCount(), 0);
+}
 
 MockConfiguration* px4Configuration(const QString& name)
 {
@@ -120,39 +135,21 @@ void InitialConnectTest::_unsupportedFirmwareWarnsAndConnects()
     QVERIFY(_vehicle->parameterManager()->parametersReady());
 }
 
-void InitialConnectTest::_notCompleteUntilSequenceFinishes()
-{
-    // vehicleAdded is emitted from the Vehicle creation call stack, before the queued state machine start runs.
-    std::optional<bool> completeWhenAdded;
-    const QMetaObject::Connection addedConnection = connect(
-        MultiVehicleManager::instance(), &MultiVehicleManager::vehicleAdded, this,
-        [&completeWhenAdded](Vehicle* vehicle) { completeWhenAdded = vehicle->isInitialConnectComplete(); }, Qt::DirectConnection);
-    const auto disconnectAdded = qScopeGuard([addedConnection]() { disconnect(addedConnection); });
-
-    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4));
-
-    QVERIFY(completeWhenAdded.has_value());
-    QVERIFY(!completeWhenAdded.value());
-    QVERIFY(_vehicle->capabilitiesKnown());
-    QVERIFY(_vehicle->isInitialConnectComplete());
-}
-
 void InitialConnectTest::_progressTracking()
 {
     QList<float> progressValues;
-
-    QMetaObject::Connection progressConnection = connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged, this, [&progressValues](Vehicle* vehicle) {
-        if (!vehicle) {
-            return;
-        }
-        connect(vehicle, &Vehicle::loadProgressChanged, vehicle, [&progressValues](float progress) { progressValues.append(progress); });
+    QObject observer;
+    // The queued connection sequence can finish before the new vehicle becomes active.
+    connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleAdded, &observer, [&](Vehicle* vehicle) {
+        QVERIFY(vehicle);
+        QVERIFY(!vehicle->isInitialConnectComplete());
+        connect(vehicle, &Vehicle::loadProgressChanged, &observer, [&progressValues](float progress) { progressValues.append(progress); });
     });
 
     QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4));
 
-    disconnect(progressConnection);
-
     QVERIFY(_vehicle);
+    QVERIFY(_vehicle->capabilitiesKnown());
     QVERIFY(_vehicle->isInitialConnectComplete());
     QVERIFY2(!progressValues.isEmpty(), "No progress updates were emitted");
 
@@ -224,24 +221,25 @@ void InitialConnectTest::_rallyFailurePathDoesNotLeakCompletionHandler()
     // Injected rally read failure pops a transfer-failed app message.
     ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression("Rally Point transfer failed"));
     ignoreLogMessage("Vehicle.Vehicle", QtWarningMsg, QRegularExpression("Rally Point transfer failed"));
+    auto& clock = useManualClock(ClockTarget::Plans);
     auto* mockConfig = px4Configuration(QStringLiteral("RallyTimeoutMock"));
 
-    QVERIFY_NO_FAILURE(_connectMockLink([mockConfig] { return MockLink::startMockLink(mockConfig); }, WaitFor::Vehicle));
-
-    auto* geoFenceManager = _vehicle->findChild<GeoFenceManager*>();
-    auto* rallyPointManager = _vehicle->findChild<RallyPointManager*>();
-    QVERIFY(geoFenceManager);
+    const QList<MAV_MISSION_TYPE> blockedPlans{MAV_MISSION_TYPE_RALLY};
+    const auto start = [&]() {
+        MockLink* const link = MockLink::startMockLink(mockConfig);
+        if (link) {
+            link->setBlockedPlanLists(blockedPlans);
+        }
+        return link;
+    };
+    QVERIFY_NO_FAILURE(_connectMockLink(start, WaitFor::Vehicle));
+    auto* rallyPointManager = _vehicle->rallyPointManager();
     QVERIFY(rallyPointManager);
-
-    connect(geoFenceManager, &GeoFenceManager::loadComplete, this,
-            [this]() { _mockLink->setMissionItemFailureMode(MockLinkMissionItemHandler::FailReadRequestListNoResponse, MAV_MISSION_ACCEPTED); });
-
-    // Rally read fails internally (PlanManager exhausts retries) but still signals
-    // loadComplete, so initial connect completes with the plan request marked complete.
+    QVERIFY_NO_FAILURE(expirePlanRequests(clock, *_mockLink, blockedPlans));
     QVERIFY(waitForInitialConnect());
     QVERIFY(_vehicle->initialPlanRequestComplete());
 
-    _mockLink->setMissionItemFailureMode(MockLinkMissionItemHandler::FailNone, MAV_MISSION_ACCEPTED);
+    _mockLink->setBlockedPlanLists({});
 
     // A leaked initial-connect completion handler would re-fire on this manual reload.
     QSignalSpy planCompleteSpy{_vehicle, &Vehicle::initialPlanRequestCompleteChanged};
@@ -256,39 +254,23 @@ void InitialConnectTest::_subsystemFailureFallsThrough_data()
 {
     QTest::addColumn<QList<uint32_t>>("blockedMessageIds");
     QTest::addColumn<int>("configFailureMode");
-    QTest::addColumn<bool>("blockMissionProtocolImmediately");
-    QTest::addColumn<bool>("blockMissionProtocolAfterMissionLoad");
+    QTest::addColumn<QList<MAV_MISSION_TYPE>>("blockedPlans");
     QTest::addColumn<bool>("expectParametersReady");
 
-    // Each state's underlying subsystem must handle its own timeouts/retries and
-    // always signal completion, so initial connect finishes without outer timeouts.
-    // +----------------+-------------------+---------+
-    // | State          | Failure Injection | Params? |
-    // +----------------+-------------------+---------+
-    // | StandardModes  | Block AVAIL_MODES | Yes     |
-    // | CompInfo       | Block COMP_META   | Yes     |
-    // | Parameters     | No param response | No      |
-    // | Mission        | Block mission req | Yes     |
-    // | GeoFence       | Block after msn   | Yes     |
-    // +----------------+-------------------+---------+
-
-    QTest::addRow("StandardModes") << QList<uint32_t>{MAVLINK_MSG_ID_AVAILABLE_MODES} << static_cast<int>(MockConfiguration::FailNone) << false << false << true;
-
-    QTest::addRow("CompInfo") << QList<uint32_t>{MAVLINK_MSG_ID_COMPONENT_METADATA} << static_cast<int>(MockConfiguration::FailNone) << false << false << true;
-
-    QTest::addRow("Parameters") << QList<uint32_t>{} << static_cast<int>(MockConfiguration::FailParamNoResponseToRequestList) << false << false << false;
-
-    QTest::addRow("Mission") << QList<uint32_t>{} << static_cast<int>(MockConfiguration::FailNone) << true << false << true;
-
-    QTest::addRow("GeoFence") << QList<uint32_t>{} << static_cast<int>(MockConfiguration::FailNone) << false << true << true;
+    const auto normal = static_cast<int>(MockConfiguration::FailNone);
+    const QList<MAV_MISSION_TYPE> noPlans;
+    QTest::addRow("StandardModes") << QList<uint32_t>{MAVLINK_MSG_ID_AVAILABLE_MODES} << normal << noPlans << true;
+    QTest::addRow("CompInfo") << QList<uint32_t>{MAVLINK_MSG_ID_COMPONENT_METADATA} << normal << noPlans << true;
+    QTest::addRow("Parameters") << QList<uint32_t>{} << static_cast<int>(MockConfiguration::FailParamNoResponseToRequestList) << noPlans << false;
+    QTest::addRow("Mission") << QList<uint32_t>{} << normal << QList<MAV_MISSION_TYPE>{MAV_MISSION_TYPE_MISSION, MAV_MISSION_TYPE_FENCE, MAV_MISSION_TYPE_RALLY} << true;
+    QTest::addRow("GeoFence") << QList<uint32_t>{} << normal << QList<MAV_MISSION_TYPE>{MAV_MISSION_TYPE_FENCE, MAV_MISSION_TYPE_RALLY} << true;
 }
 
 void InitialConnectTest::_subsystemFailureFallsThrough()
 {
     QFETCH(QList<uint32_t>, blockedMessageIds);
     QFETCH(int, configFailureMode);
-    QFETCH(bool, blockMissionProtocolImmediately);
-    QFETCH(bool, blockMissionProtocolAfterMissionLoad);
+    QFETCH(QList<MAV_MISSION_TYPE>, blockedPlans);
     QFETCH(bool, expectParametersReady);
 
     const bool blockParameters = configFailureMode == static_cast<int>(MockConfiguration::FailParamNoResponseToRequestList);
@@ -297,6 +279,8 @@ void InitialConnectTest::_subsystemFailureFallsThrough()
         clock = &useManualClock(ClockTarget::Commands);
     } else if (blockParameters) {
         clock = &useManualClock(ClockTarget::Parameters);
+    } else if (!blockedPlans.isEmpty()) {
+        clock = &useManualClock(ClockTarget::Plans);
     }
 
     // Per-row expected noise from the injected subsystem failure.
@@ -313,7 +297,7 @@ void InitialConnectTest::_subsystemFailureFallsThrough()
         ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression("did not respond to request for parameters"));
         ignoreLogMessage("FactSystem.ParameterManager", QtWarningMsg, QRegularExpression("did not respond to request for parameters"));
     }
-    if (blockMissionProtocolImmediately || blockMissionProtocolAfterMissionLoad) {
+    if (!blockedPlans.isEmpty()) {
         ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression("transfer failed"));
         ignoreLogMessage("Vehicle.Vehicle", QtWarningMsg, QRegularExpression("transfer failed"));
     }
@@ -334,9 +318,7 @@ void InitialConnectTest::_subsystemFailureFallsThrough()
         if (blockParameters) {
             link->mockLinkFTP()->setParamPckEnabled(false);
         }
-        if (blockMissionProtocolImmediately) {
-            link->setMissionItemFailureMode(MockLinkMissionItemHandler::FailReadRequestListNoResponse, MAV_MISSION_ACCEPTED);
-        }
+        link->setBlockedPlanLists(blockedPlans);
         return link;
     };
     QVERIFY_NO_FAILURE(_connectMockLink(start, WaitFor::Vehicle));
@@ -349,13 +331,9 @@ void InitialConnectTest::_subsystemFailureFallsThrough()
         QVERIFY(TestFixtures::expireParameterListRequests(*clock, *_mockLink));
     }
 
-    if (blockMissionProtocolAfterMissionLoad) {
-        auto* missionManager = _vehicle->findChild<MissionManager*>();
-        QVERIFY(missionManager);
-        connect(missionManager, &MissionManager::newMissionItemsAvailable, this,
-                [this]() { _mockLink->setMissionItemFailureMode(MockLinkMissionItemHandler::FailReadRequestListNoResponse, MAV_MISSION_ACCEPTED); });
+    if (!blockedPlans.isEmpty()) {
+        QVERIFY_NO_FAILURE(expirePlanRequests(*clock, *_mockLink, blockedPlans));
     }
-
     QVERIFY(waitForInitialConnect());
     QCOMPARE(_vehicle->parameterManager()->parametersReady(), expectParametersReady);
     QVERIFY(_vehicle->initialPlanRequestComplete());

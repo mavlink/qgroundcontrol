@@ -31,6 +31,22 @@ private:
     const QCoreApplication* const _appAtConstruction = QCoreApplication::instance();
 };
 
+class TimedShardFixture : public QObject
+{
+    Q_OBJECT
+    Q_CLASSINFO("durationMs.longest", "8")
+    Q_CLASSINFO("durationMs.medium", "5")
+    Q_CLASSINFO("durationMs.shorter", "3")
+
+private slots:
+    void first() {}
+    void longest_data() {}
+    void longest() {}
+    void medium() {}
+    void shorter() {}
+    void last() {}
+};
+
 /// Simple derived class to test VehicleTest base
 class SimpleVehicleTest : public VehicleTest
 {

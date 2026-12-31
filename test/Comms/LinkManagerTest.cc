@@ -103,20 +103,27 @@ void LinkManagerTest::_testNamedLinkTypeOverridesIndex()
     manager.loadLinkConfigurationList();
     QCOMPARE(manager._rgLinkConfigs.size(), 1);
     QCOMPARE(manager._rgLinkConfigs.first()->name(), QStringLiteral("Saved"));
-    QCOMPARE(manager._rgLinkConfigs.first()->type(), LinkConfiguration::TypeUdp);
+    const auto* udp = qobject_cast<const UDPConfiguration*>(manager._rgLinkConfigs.first().get());
+    QVERIFY(udp);
+    QCOMPARE(udp->localPort(), SettingsManager::instance()->autoConnectSettings()->udpListenPort()->rawValue().toUInt());
     manager.saveLinkConfigurationList();
     QCOMPARE(settings.value(root + QStringLiteral("/count")).toInt(), 2);
     QCOMPARE(settings.value(root + QStringLiteral("/Link1/typeName")).toString(), QStringLiteral("TypeUnavailable"));
     QCOMPARE(settings.value(root + QStringLiteral("/Link1/options/port")).toInt(), 1234);
 }
 
-SharedLinkConfigurationPtr LinkManagerTest::_addMockConfig(const QString& name, bool dynamic, bool autoConnect)
+SharedLinkConfigurationPtr LinkManagerTest::_startLink(LinkConfiguration::LinkType type, bool dynamic, bool autoConnect)
 {
-    MockConfiguration* const mockConfig = new MockConfiguration(name);
-    mockConfig->setDynamic(dynamic);
-    mockConfig->setAutoConnect(autoConnect);
-
-    SharedLinkConfigurationPtr config = linkManager()->addConfiguration(mockConfig);
+    auto* const settings = linkManager()->createConfiguration(type, QStringLiteral("Reconnect"));
+    if (!settings) {
+        return nullptr;
+    }
+    if (auto* const udp = qobject_cast<UDPConfiguration*>(settings)) {
+        udp->setLocalPort(0);
+    }
+    settings->setDynamic(dynamic);
+    settings->setAutoConnect(autoConnect);
+    SharedLinkConfigurationPtr config = linkManager()->addConfiguration(settings);
     config->setAutoConnectStarted(true);
     if (!linkManager()->createConnectedLink(config)) {
         linkManager()->removeConfiguration(config.get());
@@ -128,6 +135,17 @@ SharedLinkConfigurationPtr LinkManagerTest::_addMockConfig(const QString& name, 
 void LinkManagerTest::_reconnect()
 {
     linkManager()->_reconnectAutoConnectLinks();
+}
+
+void LinkManagerTest::_checkUdpMulticast()
+{
+    // A host can support unicast but have no multicast route. Keep a failed join unexpected
+    // when an independent socket can join the same group.
+    QUdpSocket probe;
+    QVERIFY(probe.bind(QHostAddress::AnyIPv4, 0, QAbstractSocket::ReuseAddressHint | QAbstractSocket::ShareAddress));
+    if (!probe.joinMulticastGroup(QHostAddress(QStringLiteral("224.0.0.1")))) {
+        ignoreLogMessage("Comms.UDPLink", QtWarningMsg, QRegularExpression(QStringLiteral("^Failed to join multicast group \"224\\.0\\.0\\.1\"$")));
+    }
 }
 
 void LinkManagerTest::_expectUdpBindFailureLogs()
@@ -271,66 +289,52 @@ void LinkManagerTest::_testBluetoothCancelWhileConnecting()
     QVERIFY(BluetoothDeviceReservation::acquire(address));
 }
 
-void LinkManagerTest::_testReconnectsDroppedAutoConnectLink()
+void LinkManagerTest::_testAutoReconnect_data()
 {
-    SharedLinkConfigurationPtr config = _addMockConfig(QStringLiteral("ReconnectMock"), false /*dynamic*/, true /*autoConnect*/);
-    QVERIFY(config);
-    QVERIFY(config->link());
+    QTest::addColumn<LinkConfiguration::LinkType>("type");
+    QTest::addColumn<bool>("dynamic");
+    QTest::addColumn<bool>("autoConnect");
+    QTest::addColumn<bool>("manualDisconnect");
+    QTest::addColumn<bool>("shouldReconnect");
 
-    config->link()->disconnect();
-    QTRY_VERIFY_WITH_TIMEOUT(config->link() == nullptr, TestTimeout::mediumMs());
-
-    _reconnect();
-    QVERIFY(config->link());
-
-    linkManager()->removeConfiguration(config.get());
+    for (const auto type : {LinkConfiguration::TypeMock, LinkConfiguration::TypeUdp}) {
+        const char* const name = type == LinkConfiguration::TypeMock ? "mock" : "udp";
+        QTest::addRow("%s-dropped", name) << type << false << true << false << true;
+        QTest::addRow("%s-suppressed", name) << type << false << true << true << false;
+        QTest::addRow("%s-dynamic", name) << type << true << true << false << false;
+        QTest::addRow("%s-manual", name) << type << false << false << false << false;
+    }
 }
 
-void LinkManagerTest::_testSuppressedLinkNotReconnected()
+void LinkManagerTest::_testAutoReconnect()
 {
-    SharedLinkConfigurationPtr config = _addMockConfig(QStringLiteral("SuppressMock"), false /*dynamic*/, true /*autoConnect*/);
+    QFETCH(LinkConfiguration::LinkType, type);
+    QFETCH(bool, dynamic);
+    QFETCH(bool, autoConnect);
+    QFETCH(bool, manualDisconnect);
+    QFETCH(bool, shouldReconnect);
+    if (type == LinkConfiguration::TypeUdp) {
+        QVERIFY_NO_FAILURE(_checkUdpMulticast());
+    }
+    const auto config = _startLink(type, dynamic, autoConnect);
     QVERIFY(config);
-    QVERIFY(config->link());
-
-    // Manual disconnect sets suppressAutoReconnect so the timer leaves it alone.
-    linkManager()->disconnectLink(config->link());
+    QTRY_VERIFY_WITH_TIMEOUT(config->link() && config->link()->isConnected(), TestTimeout::mediumMs());
+    if (manualDisconnect) {
+        linkManager()->disconnectLink(config->link());
+    } else {
+        config->link()->disconnect();
+    }
     QTRY_VERIFY_WITH_TIMEOUT(config->link() == nullptr, TestTimeout::mediumMs());
-    QVERIFY(config->suppressAutoReconnect());
+    QCOMPARE(config->suppressAutoReconnect(), manualDisconnect);
 
     _reconnect();
-    QVERIFY(config->link() == nullptr);
-
+    if (shouldReconnect) {
+        QTRY_VERIFY_WITH_TIMEOUT(config->link() && config->link()->isConnected(), TestTimeout::mediumMs());
+    } else {
+        QVERIFY(!config->link());
+    }
     linkManager()->removeConfiguration(config.get());
-}
-
-void LinkManagerTest::_testDynamicLinkNotReconnected()
-{
-    SharedLinkConfigurationPtr config = _addMockConfig(QStringLiteral("DynamicMock"), true /*dynamic*/, true /*autoConnect*/);
-    QVERIFY(config);
-    QVERIFY(config->link());
-
-    config->link()->disconnect();
     QTRY_VERIFY_WITH_TIMEOUT(config->link() == nullptr, TestTimeout::mediumMs());
-
-    _reconnect();
-    QVERIFY(config->link() == nullptr);
-
-    linkManager()->removeConfiguration(config.get());
-}
-
-void LinkManagerTest::_testNonAutoConnectLinkNotReconnected()
-{
-    SharedLinkConfigurationPtr config = _addMockConfig(QStringLiteral("ManualMock"), false /*dynamic*/, false /*autoConnect*/);
-    QVERIFY(config);
-    QVERIFY(config->link());
-
-    config->link()->disconnect();
-    QTRY_VERIFY_WITH_TIMEOUT(config->link() == nullptr, TestTimeout::mediumMs());
-
-    _reconnect();
-    QVERIFY(config->link() == nullptr);
-
-    linkManager()->removeConfiguration(config.get());
 }
 
 void LinkManagerTest::_testNeverStartedLinkNotConnected()
@@ -350,7 +354,7 @@ void LinkManagerTest::_testNeverStartedLinkNotConnected()
 
 void LinkManagerTest::_testLinkActiveStableAcrossReconnect()
 {
-    SharedLinkConfigurationPtr config = _addMockConfig(QStringLiteral("ActiveMock"), false /*dynamic*/, true /*autoConnect*/);
+    SharedLinkConfigurationPtr config = _startLink(LinkConfiguration::TypeMock, false /*dynamic*/, true /*autoConnect*/);
     QVERIFY(config);
     QVERIFY(config->linkActive());
 
@@ -384,6 +388,7 @@ void LinkManagerTest::_testUdpUnresolvedHostFailsConnect()
 
 void LinkManagerTest::_testUdpUnresolvedHostAllowedStaysConnected()
 {
+    QVERIFY_NO_FAILURE(_checkUdpMulticast());
     UDPConfiguration* const udpConfig = new UDPConfiguration(QStringLiteral("UnresolvedUdpAllowed"));
     udpConfig->setRequireResolvedHosts(false);
     udpConfig->addHost(kUnresolvableHost, 14550);
@@ -400,6 +405,7 @@ void LinkManagerTest::_testUdpUnresolvedHostAllowedStaysConnected()
 
 void LinkManagerTest::_testUdpEmptyDatagramKeepsReceiving()
 {
+    QVERIFY_NO_FAILURE(_checkUdpMulticast());
     QUdpSocket peer;
     QVERIFY(peer.bind(QHostAddress::LocalHost, 0));
     quint16 port = 0;
@@ -556,6 +562,7 @@ void LinkManagerTest::_testSupportForwardingFailureAllowsRetry()
 
 void LinkManagerTest::_testDynamicUdpLinkIgnoresSameNamedUserLink()
 {
+    QVERIFY_NO_FAILURE(_checkUdpMulticast());
     linkManager()->init();
     MavlinkSettings* const mavlinkSettings = SettingsManager::instance()->mavlinkSettings();
     mavlinkSettings->forwardMavlink()->setRawValue(true);

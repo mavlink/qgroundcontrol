@@ -56,7 +56,7 @@ target_link_libraries(
 
 target_include_directories(QGCGeoMath PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
-target_link_libraries(QGCCore PRIVATE QGCGeoMath)
+target_link_libraries(QGCCore PUBLIC QGCGeoMath)
 
 qt_add_resources(
     QGCGeoMath magnetic_model
@@ -76,3 +76,7 @@ qt_add_resources(
 )
 
 add_subdirectory(Formats)
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

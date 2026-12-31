@@ -4,7 +4,7 @@
 /// @brief Convenience header that includes all test base classes
 ///
 /// Include this header to get access to all specialized test base classes:
-/// - VehicleTest, VehicleTestAPM, VehicleTestNoInitialConnect
+/// - VehicleTest, VehicleTestNoInitialConnect
 /// - MissionTest, OfflineMissionTest
 /// - ParameterTest
 /// - CommsTest

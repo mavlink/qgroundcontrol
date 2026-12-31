@@ -123,3 +123,7 @@ if(LINUX OR ANDROID)
         VERBATIM
     )
 endif()
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

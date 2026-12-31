@@ -734,7 +734,7 @@ void MockLink::sendBootStatusTextMessages()
     sendStatusTextMessage(MAV_SEVERITY_NOTICE, QStringLiteral("Status text boot notice"));
 }
 
-bool MockLink::_allocateMavlinkChannel()
+bool MockLink::_allocateMavlinkChannel(MAVLinkChannelPool& channels, SigningKeyStore& keys)
 {
     // should only be called by the LinkManager during setup
     if (_incomingMavlinkChannelIsSet() || _outgoingMavlinkChannelIsSet() || mavlinkChannelIsSet()) {
@@ -742,24 +742,24 @@ bool MockLink::_allocateMavlinkChannel()
         return false;
     }
 
-    if (!LinkInterface::_allocateMavlinkChannel()) {
+    if (!LinkInterface::_allocateMavlinkChannel(channels, keys)) {
         qCWarning(MockLinkLog) << "LinkInterface::_allocateMavlinkChannel failed";
         return false;
     }
 
-    _incomingMavlinkChannel = LinkManager::instance()->allocateMavlinkChannel();
+    _incomingMavlinkChannel = channels.allocate();
     if (!_incomingMavlinkChannelIsSet()) {
         qCWarning(MockLinkLog) << "_allocateMavlinkChannel aux failed";
-        LinkInterface::_freeMavlinkChannel();
+        LinkInterface::_freeMavlinkChannel(channels);
         return false;
     }
 
-    _outgoingMavlinkChannel = LinkManager::instance()->allocateMavlinkChannel();
+    _outgoingMavlinkChannel = channels.allocate();
     if (!_outgoingMavlinkChannelIsSet()) {
         qCWarning(MockLinkLog) << "_allocateMavlinkChannel vehicle failed";
-        LinkManager::instance()->freeMavlinkChannel(_incomingMavlinkChannel);
-        _incomingMavlinkChannel = LinkManager::invalidMavlinkChannel();
-        LinkInterface::_freeMavlinkChannel();
+        channels.release(_incomingMavlinkChannel);
+        _incomingMavlinkChannel = MAVLinkChannelPool::InvalidChannel;
+        LinkInterface::_freeMavlinkChannel(channels);
         return false;
     }
 
@@ -767,7 +767,7 @@ bool MockLink::_allocateMavlinkChannel()
     return true;
 }
 
-void MockLink::_freeMavlinkChannel()
+void MockLink::_freeMavlinkChannel(MAVLinkChannelPool& channels)
 {
     qCDebug(MockLinkLog) << "_freeMavlinkChannel aux:" << _incomingMavlinkChannel << "vehicle:" << _outgoingMavlinkChannel;
     if (!_incomingMavlinkChannelIsSet()) {
@@ -779,27 +779,27 @@ void MockLink::_freeMavlinkChannel()
     if (_outgoingMavlinkChannelIsSet()) {
         // Detach our _mockSigning before the channel is freed; the bytes back this struct in MockLink memory.
         mavlink_reset_channel_status(_outgoingMavlinkChannel);
-        LinkManager::instance()->freeMavlinkChannel(_outgoingMavlinkChannel);
-        _outgoingMavlinkChannel = LinkManager::invalidMavlinkChannel();
+        channels.release(_outgoingMavlinkChannel);
+        _outgoingMavlinkChannel = MAVLinkChannelPool::InvalidChannel;
     }
     if (_incomingMavlinkChannelIsSet()) {
         mavlink_reset_channel_status(_incomingMavlinkChannel);
-        LinkManager::instance()->freeMavlinkChannel(_incomingMavlinkChannel);
-        _incomingMavlinkChannel = LinkManager::invalidMavlinkChannel();
+        channels.release(_incomingMavlinkChannel);
+        _incomingMavlinkChannel = MAVLinkChannelPool::InvalidChannel;
     }
     if (mavlinkChannelIsSet()) {
-        LinkInterface::_freeMavlinkChannel();
+        LinkInterface::_freeMavlinkChannel(channels);
     }
 }
 
 bool MockLink::_incomingMavlinkChannelIsSet() const
 {
-    return (LinkManager::invalidMavlinkChannel() != _incomingMavlinkChannel);
+    return (MAVLinkChannelPool::InvalidChannel != _incomingMavlinkChannel);
 }
 
 bool MockLink::_outgoingMavlinkChannelIsSet() const
 {
-    return (LinkManager::invalidMavlinkChannel() != _outgoingMavlinkChannel);
+    return (MAVLinkChannelPool::InvalidChannel != _outgoingMavlinkChannel);
 }
 
 QString MockLink::apmParamFile(MAV_TYPE vehicleType, const QVersionNumber& firmwareVersion)
@@ -3313,11 +3313,9 @@ void MockLink::_handleLogRequestData(const mavlink_message_t& msg)
             _logDownloadSize = static_cast<uint32_t>(logFiles[request.id].size);
         }
     } else {
-#ifdef QGC_UNITTEST_BUILD
         if (_logDownloadFilename.isEmpty()) {
             _logDownloadFilename = _createRandomFile(_logDownloadFileSize);
         }
-#endif
         if (request.id != _logDownloadLogId) {
             qCWarning(MockLinkLog) << "_handleLogRequestData id must be" << _logDownloadLogId;
             return;

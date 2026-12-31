@@ -274,7 +274,6 @@ find_package(
         LinguistTools
         Multimedia
         MultimediaPrivate
-        MultimediaQuickPrivate
         Network
         Positioning
         Qml
@@ -283,6 +282,7 @@ find_package(
         QuickControls2
         QuickDialogs2Private
         QuickDialogs2UtilsPrivate
+        QuickPrivate
         QuickTemplates2Private
         QuickVectorImage
         QuickWidgets
@@ -321,10 +321,6 @@ if(QGC_LINK_REPORT)
 endif()
 
 qt_standard_project_setup(REQUIRES ${QGC_QT_MINIMUM_VERSION} SUPPORTS_UP_TO ${QGC_QT_MAXIMUM_VERSION} I18N_SOURCE_LANGUAGE en)
-
-if(QT_QML_NO_CACHEGEN)
-    add_compile_definitions(QT_QML_NO_CACHEGEN)
-endif()
 
 # ============================================================================
 # QGroundControl Resources
@@ -390,12 +386,24 @@ qt_add_executable(
     MACOSX_BUNDLE # macOS application bundle
 )
 
-# Everything but main(), shared by the application and QGCUnitTests. Link it with qgc_link_core().
-# Static because qt_add_qml_module() accepts no object library.
+# Qt collects the core's QML metadata from its sources and does not accept an object library.
 qt_add_library(QGCCore STATIC)
+# Both executables link the startup and registration objects directly, including static initializers.
+add_library(QGCAppStartup OBJECT)
+target_link_libraries(
+    QGCAppStartup
+    PUBLIC
+        QGCCore
+        QGCPlatform
+)
+set_property(
+    TARGET QGCAppStartup
+    APPEND
+    PROPERTY AUTOGEN_TARGET_DEPENDS qgc-analysis-headers
+)
 
 qgc_add_big_resources(
-    QGCCore qgc_fonts
+    QGCAppStartup qgc_fonts
     PREFIX "/fonts"
     BASE "${CMAKE_SOURCE_DIR}/resources/fonts"
     FILES
@@ -403,7 +411,7 @@ qgc_add_big_resources(
 )
 
 qt_add_resources(
-    QGCCore qgc_app_resources
+    QGCAppStartup qgc_app_resources
     PREFIX "/res"
     BASE "${CMAKE_SOURCE_DIR}/resources"
     FILES
@@ -414,7 +422,9 @@ include(Sanitizers)
 
 include(Coverage)
 
-qgc_apply_warning_flags()
+qgc_configure_target(QGCCore)
+qgc_configure_target(QGCAppStartup)
+qgc_configure_target(${CMAKE_PROJECT_NAME})
 
 # ============================================================================
 # Custom Build Subdirectory
@@ -423,6 +433,7 @@ qgc_apply_warning_flags()
 # Custom Android package overlays must exist before platform deployment setup.
 if(QGC_CUSTOM_BUILD)
     add_subdirectory("${QGC_CUSTOM_DIR}")
+    qgc_configure_local_targets("${QGC_CUSTOM_DIR}")
 endif()
 
 # ----------------------------------------------------------------------------
@@ -457,6 +468,8 @@ qt_add_qml_module(
     NO_PLUGIN
 )
 
+qgc_attach_qml_registration(QGCCore QGCAppStartup)
+
 if(NOT QGC_CUSTOM_BUILD)
     # List the slow generated sources early so Ninja can overlap them with the application sources.
     qgc_optimize_autogen_sources(QGCCore)
@@ -465,18 +478,6 @@ endif()
 # ----------------------------------------------------------------------------
 # Source & Test Subdirectories
 # ----------------------------------------------------------------------------
-if(QGC_BUILD_TESTING)
-    # Marks test-capable builds at the preprocessor level so production code can
-    # compile out unit-test-only hooks (e.g. QGCCacheWorker::setUnitTestTileGenerator).
-    # Directory scope is intentional: the hooks live in sources compiled into several
-    # targets (QGCCore, QGroundControlModule, QGCMapTiles), so a single
-    # target-scoped definition would not cover them all.
-    add_compile_definitions(QGC_UNITTEST_BUILD)
-endif()
-if(QGC_ENABLE_MOCKLINK)
-    add_compile_definitions(QGC_ENABLE_MOCKLINK)
-endif()
-
 # Global flags are final here, and the dependencies under src/ run most configure checks.
 include(CheckResultCache)
 qgc_restore_check_results()
@@ -507,28 +508,20 @@ if(NOT QGC_CUSTOM_BUILD
    AND QGC_BUILD_TESTING
    AND CMAKE_GENERATOR STREQUAL "Ninja"
 )
+    get_target_property(_test_groups QGCUnitTests QGC_TEST_GROUPS)
     add_test(
-        NAME CMake.AutogenGraph COMMAND "${CMAKE_COMMAND}" "-DNINJA=${CMAKE_MAKE_PROGRAM}" "-DBUILD_DIR=${PROJECT_BINARY_DIR}" "-DAPP_TARGET=${CMAKE_PROJECT_NAME}" -P
-                                        "${CMAKE_SOURCE_DIR}/cmake/tests/check_autogen_graph.cmake"
+        NAME CMake.AutogenGraph COMMAND "${CMAKE_COMMAND}" "-DNINJA=${CMAKE_MAKE_PROGRAM}" "-DBUILD_DIR=${PROJECT_BINARY_DIR}" "-DAPP_TARGET=${CMAKE_PROJECT_NAME}"
+                                        "-DTEST_GROUPS=${_test_groups}" -P "${CMAKE_SOURCE_DIR}/cmake/tests/check_autogen_graph.cmake"
     )
-    set_tests_properties(CMake.AutogenGraph PROPERTIES LABELS "CMake;Unit")
+    add_test(
+        NAME CMake.CompileDefinitions COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/cmake/tests/check_compile_definitions.py" "${PROJECT_BINARY_DIR}/compile_commands.json"
+                                              "${CMAKE_PROJECT_NAME}" ${_test_groups}
+    )
+    set_tests_properties(CMake.AutogenGraph CMake.CompileDefinitions PROPERTIES LABELS "CMake;Unit")
 endif()
 
 if(QGC_BUILD_PORTABLE_TESTS)
     add_subdirectory(test/Portable)
-endif()
-
-# Apply compile policy after all project targets exist.
-qgc_configure_directory_targets("${CMAKE_SOURCE_DIR}/src")
-if(QGC_CUSTOM_BUILD)
-    qgc_configure_directory_targets("${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}")
-endif()
-if(QGC_BUILD_TESTING)
-    qgc_configure_directory_targets("${CMAKE_SOURCE_DIR}/test")
-endif()
-# test/Portable is added from this directory, so configuring test/ does not reach it.
-if(QGC_BUILD_PORTABLE_TESTS)
-    qgc_configure_directory_targets("${CMAKE_SOURCE_DIR}/test/Portable")
 endif()
 
 # ----------------------------------------------------------------------------
@@ -555,7 +548,7 @@ else()
 endif()
 
 qt_add_translations(
-    QGCCore
+    QGCAppStartup
     TS_FILES
         ${TS_SOURCES}
         ${_qgc_translation_embedding}
@@ -566,7 +559,7 @@ qt_add_translations(
 
 if(_qgc_qm_files)
     qgc_add_big_resources(
-        QGCCore ${CMAKE_PROJECT_NAME}_translations
+        QGCAppStartup ${CMAKE_PROJECT_NAME}_translations
         PREFIX "/"
         BASE "${CMAKE_BINARY_DIR}"
         FILES
@@ -580,7 +573,7 @@ endif()
 qgc_set_qt_resource_alias("${CMAKE_SOURCE_DIR}/resources/qtquickcontrols2.conf")
 
 qt_add_resources(
-    QGCCore "qgcresources_cmake"
+    QGCAppStartup "qgcresources_cmake"
     PREFIX "/"
     FILES
         "${CMAKE_SOURCE_DIR}/resources/qtquickcontrols2.conf"
@@ -630,6 +623,7 @@ add_library(QGCVersion STATIC)
 qgc_add_version_source(QGCVersion)
 target_include_directories(QGCVersion PUBLIC "${CMAKE_BINARY_DIR}")
 target_link_libraries(QGCCore PRIVATE QGCVersion)
+target_link_libraries(QGCAppStartup PRIVATE QGCVersion)
 
 # ============================================================================
 # Build Summary

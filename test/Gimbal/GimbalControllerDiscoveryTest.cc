@@ -2,12 +2,12 @@
 
 #include <optional>
 
-#include <QtCore/QElapsedTimer>
 #include <QtCore/QScopeGuard>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
 #include "Fixtures/RAIIFixtures.h"
+#include "Fixtures/VehicleTime.h"
 #include "Gimbal.h"
 #include "GimbalController.h"
 #include "MockConfiguration.h"
@@ -100,6 +100,7 @@ void GimbalControllerDiscoveryTest::_announceGimbal(uint8_t deviceId)
 
 void GimbalControllerDiscoveryTest::_testActiveGimbalFollowsCurrentCamera()
 {
+    auto& clock = useManualClock(ClockTarget::Gimbal);
     MockConfiguration* const config = new MockConfiguration(QStringLiteral("Two gimbals MockLink"));
     config->setFirmwareType(MAV_AUTOPILOT_PX4);
     config->setVehicleType(MAV_TYPE_QUADROTOR);
@@ -146,6 +147,7 @@ void GimbalControllerDiscoveryTest::_testActiveGimbalFollowsCurrentCamera()
         const int sentBefore = mockGimbal()->lastSetAttitudeCommand().count;
         cameraManager->setCurrentCamera(secondCamera);
         QCOMPARE(activeDeviceId(), static_cast<int>(MAV_COMP_ID_GIMBAL2));
+        QVERIFY(clock.advanceBy(std::chrono::milliseconds(2 * GimbalController::kStopRepeatIntervalMs)));
         QVERIFY_TRUE_WAIT(mockGimbal()->lastSetAttitudeCommand().count >= (sentBefore + 3), TestTimeout::mediumMs());
         QCOMPARE(mockGimbal()->lastSetAttitudeCommand().yawRateDegS, 0.0f);
         QCOMPARE(mockGimbal()->lastSetAttitudeCommand().deviceId, static_cast<uint8_t>(MAV_COMP_ID_GIMBAL));
@@ -158,8 +160,9 @@ void GimbalControllerDiscoveryTest::_testActiveGimbalFollowsCurrentCamera()
     gimbalController()->sendPitchBodyYaw(-30.0f, 0.0f, false);
     const int ratesSent = mockGimbal()->lastSetAttitudeCommand().count;
     cameraManager->setCurrentCamera(secondCamera);
-    QVERIFY(!QTest::qWaitFor(
-        [this, ratesSent] { return mockGimbal()->lastSetAttitudeCommand().count > ratesSent; }, static_cast<int>(5 * GimbalController::timings.rateResend.count())));
+    QVERIFY(clock.advanceBy(5 * GimbalController::kRateResend));
+    TestFixtures::deliverPendingMessages(*_mockLink);
+    QCOMPARE(mockGimbal()->lastSetAttitudeCommand().count, ratesSent);
 
     // A gimbal without a camera is left to the user to select.
     _announceGimbal(MAV_COMP_ID_GIMBAL3);
@@ -335,16 +338,17 @@ void GimbalControllerDiscoveryTest::_testStatusIntervalRetryFallback()
 {
     // First four interval requests are ignored; QGC must fall back to an explicit 0.2 Hz interval and still complete
     constexpr int kIgnoredRequests = 4;
+    auto& clock = useManualClock(ClockTarget::Gimbal);
     QVERIFY_NO_FAILURE(_startGimbalMockLink(nullptr, [](MockLinkGimbal* mock) { mock->setIgnoreStatusIntervalRequests(kIgnoredRequests); }));
 
-    // Each gimbal message lets QGC retry the ignored request; push attitude rather than wait on the 1Hz stream
-    QElapsedTimer elapsed;
-    elapsed.start();
-    while (!activeGimbal() && (elapsed.elapsed() < TestTimeout::longMs())) {
+    QVERIFY_TRUE_WAIT(!mockGimbal()->statusIntervalRequests().isEmpty(), TestTimeout::longMs());
+    for (int request = 1; request <= kIgnoredRequests; ++request) {
+        QCOMPARE(mockGimbal()->statusIntervalRequests().count(), request);
+        QVERIFY(clock.advanceBy(GimbalController::kStatusRequestSpacing + std::chrono::milliseconds(1)));
         mockGimbal()->sendGimbalDeviceAttitudeStatusNow();
-        (void) QTest::qWaitFor([this]() { return activeGimbal() != nullptr; }, static_cast<int>(2 * GimbalController::timings.statusRequestSpacing.count()));
+        QVERIFY_TRUE_WAIT(mockGimbal()->statusIntervalRequests().count() > request, TestTimeout::mediumMs());
     }
-    QVERIFY(activeGimbal());
+    QVERIFY_TRUE_WAIT(activeGimbal(), TestTimeout::mediumMs());
 
     const QList<int> requests = mockGimbal()->statusIntervalRequests();
     QVERIFY2(requests.count() > kIgnoredRequests, qPrintable(QStringLiteral("only %1 interval requests").arg(requests.count())));

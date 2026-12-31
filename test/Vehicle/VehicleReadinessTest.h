@@ -44,14 +44,16 @@ private slots:
 
 /// Readiness wiring on an ArduPilot vehicle, driven by the SYS_STATUS prearm check bit, libevents health reports
 /// and the checklist
-class VehicleReadinessAPMTest : public VehicleTestAPM
+class VehicleReadinessAPMTest : public VehicleTest
 {
     Q_OBJECT
 
 public:
     explicit VehicleReadinessAPMTest(QObject* parent = nullptr)
-        : VehicleTestAPM(parent)
-    {}
+        : VehicleTest(parent)
+    {
+        setAutopilotType(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    }
 
 private slots:
     void _testPrearmCheckReadiness();

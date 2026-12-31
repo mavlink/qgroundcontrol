@@ -27,8 +27,8 @@ The includes point one way: `GStreamerVideoBackend` and `SelfTest/`, then `Pipel
 `Sink/QGCQVideoSinkController`, then `Runtime/`. `HwBuffers/` and `Sink/gstqgc/` are the static library
 `QGCGStreamer`, which is not a unity build; from outside they include only the headers `Runtime/GstScoped.h`,
 `Runtime/GstFrameTiming.h` and `../Receiver/Stats/FrameDelays.h`.
-Everything else is compiled into the application, which CI builds in unity batches
-([CODING_STYLE.md](../../../CODING_STYLE.md#common-pitfalls)).
+The rest of the backend builds in `QGCGStreamerVideo`, which links `QGCGStreamer` and the shared `QGCVideoReceiver`.
+CI builds it in [unity batches](../../../CODING_STYLE.md#common-pitfalls).
 
 The backend-neutral `VideoReceiver`, `VideoBackend` and `VideoStreamStats` are in `../Receiver/`. Each receiver plays
 for one video source, a `VideoStreamController`: [the video module's README](../README.md#sources-and-tiles) says how

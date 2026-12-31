@@ -44,7 +44,6 @@ public:
     static bool importDisabled(const GstHw::DmaBufLayout& layout) noexcept;
     static void resetCachedState() noexcept;
 
-#ifdef QGC_UNITTEST_BUILD
     /// Feeds one unrecoverable import of a frame of @p layout into the disable latch.
     static void recordImportFailureForTest(const GstHw::DmaBufLayout& layout);
     /// Feeds the outcome of one import of this frame into the disable latch, as importTextures() does.
@@ -54,7 +53,6 @@ public:
     /// Stands in for the fence of the GPU's work when a GL import's textures are deleted: @p fd turns readable once
     /// the test lets the GPU be done. -1 restores EGL's fence.
     static void setGpuFenceForTest(int fd);
-#endif
 
 private:
     /// The import itself; without textures, @p failure tells why when the driver refused or a dma-buf fd could not be

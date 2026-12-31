@@ -34,7 +34,7 @@ set_source_files_properties(
 
 target_include_directories(
     QGCCore
-    PRIVATE
+    PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/APMDataFlash
         ${CMAKE_CURRENT_SOURCE_DIR}/PX4ULog
@@ -45,7 +45,7 @@ target_include_directories(
 # ----------------------------------------------------------------------------
 qt_add_library(LogViewerModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     LogViewerModule
     URI QGroundControl.LogViewer
     VERSION 1.0
@@ -63,3 +63,5 @@ qt_add_qml_module(
 )
 
 target_link_libraries(QGCCore PRIVATE LogViewerModule)
+
+qgc_configure_local_targets()

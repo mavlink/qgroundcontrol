@@ -6,7 +6,7 @@
 
 qt_add_library(GPSModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     GPSModule
     URI QGroundControl.GPS
     VERSION 1.0
@@ -79,3 +79,5 @@ qt_add_resources(
         "${CMAKE_CURRENT_SOURCE_DIR}/Images/GPSAuthentication.svg"
         "${CMAKE_CURRENT_SOURCE_DIR}/Images/GPSInterference.svg"
 )
+
+qgc_configure_local_targets()

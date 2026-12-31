@@ -15,7 +15,7 @@ UT_REGISTER_TEST(BetaflightFirmwarePluginTest)
 
 void BetaflightFirmwarePluginTest::init()
 {
-    VehicleTestBetaflight::init();
+    VehicleTest::init();
     if (mockLink()) {
         mockLink()->clearReceivedMavCommandCounts();
     }

@@ -38,3 +38,7 @@ set_tests_properties(
         LABELS "GPS;Fuzz"
         TIMEOUT 60
 )
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

@@ -370,103 +370,53 @@ void CameraSectionTest::_testItemCount()
 
 void CameraSectionTest::_testAppendSectionItems()
 {
-    int seqNum = 0;
-    QList<MissionItem*> rgMissionItems;
-    // No settings specified to start
-    QCOMPARE(_cameraSection->itemCount(), 0);
-    _cameraSection->appendSectionItems(rgMissionItems, this, seqNum);
-    QCOMPARE(rgMissionItems.count(), 0);
-    QCOMPARE(seqNum, 0);
-    rgMissionItems.clear();
+    QVERIFY_NO_FAILURE(_checkSectionItems(*_cameraSection));
+
     _cameraSection->setSpecifyGimbal(true);
     _cameraSection->gimbalPitch()->setRawValue(_validGimbalItem->missionItem().param1());
     _cameraSection->gimbalYaw()->setRawValue(_validGimbalItem->missionItem().param3());
-    _cameraSection->appendSectionItems(rgMissionItems, this, seqNum);
-    QCOMPARE(rgMissionItems.count(), 1);
-    QCOMPARE(seqNum, 1);
-    _missionItemsEqual(*rgMissionItems[0], _validGimbalItem->missionItem());
+    QVERIFY_NO_FAILURE(_checkSectionItems(*_cameraSection, {&_validGimbalItem->missionItem()}));
     _cameraSection->setSpecifyGimbal(false);
-    rgMissionItems.clear();
-    seqNum = 0;
+
     _cameraSection->setSpecifyCameraMode(true);
     _cameraSection->cameraMode()->setRawValue(CAMERA_MODE_IMAGE);
-    _cameraSection->appendSectionItems(rgMissionItems, this, seqNum);
-    QCOMPARE(rgMissionItems.count(), 1);
-    QCOMPARE(seqNum, 1);
-    _missionItemsEqual(*rgMissionItems[0], _validCameraPhotoModeItem->missionItem());
-    _cameraSection->setSpecifyGimbal(false);
-    rgMissionItems.clear();
-    seqNum = 0;
-    _cameraSection->setSpecifyCameraMode(true);
+    QVERIFY_NO_FAILURE(_checkSectionItems(*_cameraSection, {&_validCameraPhotoModeItem->missionItem()}));
+
     _cameraSection->cameraMode()->setRawValue(CAMERA_MODE_VIDEO);
-    _cameraSection->appendSectionItems(rgMissionItems, this, seqNum);
-    QCOMPARE(rgMissionItems.count(), 1);
-    QCOMPARE(seqNum, 1);
-    _missionItemsEqual(*rgMissionItems[0], _validCameraVideoModeItem->missionItem());
-    _cameraSection->setSpecifyCameraMode(false);
-    rgMissionItems.clear();
-    seqNum = 0;
-    _cameraSection->setSpecifyCameraMode(true);
+    QVERIFY_NO_FAILURE(_checkSectionItems(*_cameraSection, {&_validCameraVideoModeItem->missionItem()}));
+
     _cameraSection->cameraMode()->setRawValue(CAMERA_MODE_IMAGE_SURVEY);
-    _cameraSection->appendSectionItems(rgMissionItems, this, seqNum);
-    QCOMPARE(rgMissionItems.count(), 1);
-    QCOMPARE(seqNum, 1);
-    _missionItemsEqual(*rgMissionItems[0], _validCameraSurveyPhotoModeItem->missionItem());
+    QVERIFY_NO_FAILURE(_checkSectionItems(*_cameraSection, {&_validCameraSurveyPhotoModeItem->missionItem()}));
     _cameraSection->setSpecifyCameraMode(false);
-    rgMissionItems.clear();
-    seqNum = 0;
+
     // Test camera actions
     _cameraSection->cameraAction()->setRawValue(CameraSection::TakePhoto);
-    _cameraSection->appendSectionItems(rgMissionItems, this, seqNum);
-    QCOMPARE(rgMissionItems.count(), 1);
-    QCOMPARE(seqNum, 1);
-    _missionItemsEqual(*rgMissionItems[0], _validTakePhotoItem->missionItem());
+    QVERIFY_NO_FAILURE(_checkSectionItems(*_cameraSection, {&_validTakePhotoItem->missionItem()}));
     _cameraSection->cameraAction()->setRawValue(CameraSection::CameraActionNone);
-    rgMissionItems.clear();
-    seqNum = 0;
+
     _cameraSection->cameraAction()->setRawValue(CameraSection::TakePhotosIntervalTime);
     _cameraSection->cameraPhotoIntervalTime()->setRawValue(_validTimeItem->missionItem().param2());
-    _cameraSection->appendSectionItems(rgMissionItems, this, seqNum);
-    QCOMPARE(rgMissionItems.count(), 1);
-    QCOMPARE(seqNum, 1);
-    _missionItemsEqual(*rgMissionItems[0], _validTimeItem->missionItem());
+    QVERIFY_NO_FAILURE(_checkSectionItems(*_cameraSection, {&_validTimeItem->missionItem()}));
     _cameraSection->cameraAction()->setRawValue(CameraSection::CameraActionNone);
-    rgMissionItems.clear();
-    seqNum = 0;
+
     _cameraSection->cameraAction()->setRawValue(CameraSection::TakePhotoIntervalDistance);
     _cameraSection->cameraPhotoIntervalDistance()->setRawValue(_validDistanceItem->missionItem().param1());
-    _cameraSection->appendSectionItems(rgMissionItems, this, seqNum);
-    QCOMPARE(rgMissionItems.count(), 1);
-    QCOMPARE(seqNum, 1);
-    _missionItemsEqual(*rgMissionItems[0], _validDistanceItem->missionItem());
+    QVERIFY_NO_FAILURE(_checkSectionItems(*_cameraSection, {&_validDistanceItem->missionItem()}));
     _cameraSection->cameraAction()->setRawValue(CameraSection::CameraActionNone);
-    rgMissionItems.clear();
-    seqNum = 0;
+
     _cameraSection->cameraAction()->setRawValue(CameraSection::TakeVideo);
-    _cameraSection->appendSectionItems(rgMissionItems, this, seqNum);
-    QCOMPARE(rgMissionItems.count(), 1);
-    QCOMPARE(seqNum, 1);
-    _missionItemsEqual(*rgMissionItems[0], _validStartVideoItem->missionItem());
+    QVERIFY_NO_FAILURE(_checkSectionItems(*_cameraSection, {&_validStartVideoItem->missionItem()}));
     _cameraSection->cameraAction()->setRawValue(CameraSection::CameraActionNone);
-    rgMissionItems.clear();
-    seqNum = 0;
+
     _cameraSection->cameraAction()->setRawValue(CameraSection::StopTakingVideo);
-    _cameraSection->appendSectionItems(rgMissionItems, this, seqNum);
-    QCOMPARE(rgMissionItems.count(), 1);
-    QCOMPARE(seqNum, 1);
-    _missionItemsEqual(*rgMissionItems[0], _validStopVideoItem->missionItem());
+    QVERIFY_NO_FAILURE(_checkSectionItems(*_cameraSection, {&_validStopVideoItem->missionItem()}));
     _cameraSection->cameraAction()->setRawValue(CameraSection::CameraActionNone);
-    rgMissionItems.clear();
-    seqNum = 0;
+
     _cameraSection->cameraAction()->setRawValue(CameraSection::StopTakingPhotos);
-    _cameraSection->appendSectionItems(rgMissionItems, this, seqNum);
-    QCOMPARE(rgMissionItems.count(), 2);
-    QCOMPARE(seqNum, 2);
-    _missionItemsEqual(*rgMissionItems[0], _validStopDistanceItem->missionItem());
-    _missionItemsEqual(*rgMissionItems[1], _validStopTimeItem->missionItem());
+    QCOMPARE(_cameraSection->itemCount(), 1);
+    QVERIFY_NO_FAILURE(_checkSectionItems(*_cameraSection, {&_validStopDistanceItem->missionItem(), &_validStopTimeItem->missionItem()}));
     _cameraSection->cameraAction()->setRawValue(CameraSection::CameraActionNone);
-    rgMissionItems.clear();
-    seqNum = 0;
+
     // Test multiple
     _cameraSection->setSpecifyGimbal(true);
     _cameraSection->gimbalPitch()->setRawValue(_validGimbalItem->missionItem().param1());
@@ -475,16 +425,9 @@ void CameraSectionTest::_testAppendSectionItems()
     _cameraSection->cameraPhotoIntervalTime()->setRawValue(_validTimeItem->missionItem().param2());
     _cameraSection->setSpecifyCameraMode(true);
     _cameraSection->cameraMode()->setRawValue(CAMERA_MODE_IMAGE);
-    _cameraSection->appendSectionItems(rgMissionItems, this, seqNum);
-    QCOMPARE(rgMissionItems.count(), 3);
-    QCOMPARE(seqNum, 3);
-    _missionItemsEqual(*rgMissionItems[0],
-                       _validCameraPhotoModeItem->missionItem());  // Camera mode change must always be first
-    _missionItemsEqual(*rgMissionItems[1], _validGimbalItem->missionItem());
-    _missionItemsEqual(*rgMissionItems[2], _validTimeItem->missionItem());
+    // Camera mode must precede the gimbal and capture commands.
+    QVERIFY_NO_FAILURE(_checkSectionItems(*_cameraSection, {&_validCameraPhotoModeItem->missionItem(), &_validGimbalItem->missionItem(), &_validTimeItem->missionItem()}));
     _cameraSection->setSpecifyGimbal(false);
-    rgMissionItems.clear();
-    seqNum = 0;
 }
 
 void CameraSectionTest::_verifyScanAccepts(const SimpleMissionItem* validItem)

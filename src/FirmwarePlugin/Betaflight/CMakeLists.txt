@@ -7,9 +7,8 @@ if(NOT QGC_DISABLE_BETAFLIGHT_PLUGIN_FACTORY)
     )
 endif()
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         BetaflightCustomMode.h
         BetaflightFirmwarePlugin.cc
         BetaflightFirmwarePlugin.h
@@ -23,5 +22,3 @@ qt_add_resources(
     FILES
         BetaflightParameterFactMetaData.json
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

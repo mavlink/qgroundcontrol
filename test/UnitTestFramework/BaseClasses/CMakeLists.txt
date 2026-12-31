@@ -15,5 +15,3 @@ target_sources(
         ${CMAKE_CURRENT_SOURCE_DIR}/StateMachineTest.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/StateMachineTest.h
 )
-
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

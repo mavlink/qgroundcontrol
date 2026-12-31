@@ -3,9 +3,8 @@
 # Provides autopilot-specific firmware handling and communication
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         FirmwarePlugin.cc
         FirmwarePlugin.h
         FirmwarePluginFactory.cc
@@ -15,8 +14,6 @@ target_sources(
         ParameterMetaData.cc
         ParameterMetaData.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # Firmware-Specific Plugins

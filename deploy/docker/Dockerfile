@@ -74,6 +74,7 @@ COPY tools/qgc_tools/ /tmp/tools/qgc_tools/
 # --system so it applies to the mapped runtime UID (containers run --user).
 RUN git config --system --add safe.directory /project/source && \
     mkdir -p /project/source /project/build
+COPY tools/common/build_presets.py /common/
 WORKDIR /project/build
 
 # Login shell so /etc/profile.d/*.sh (Qt paths, toolchain pins) are sourced.

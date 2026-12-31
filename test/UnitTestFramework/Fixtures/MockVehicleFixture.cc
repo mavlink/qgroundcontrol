@@ -1,8 +1,10 @@
 #include "MockVehicleFixture.h"
 
 #include <QtCore/QDeadlineTimer>
+#include <QtCore/QSet>
 #include <QtTest/QTest>
 
+#include "Fact.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
@@ -138,4 +140,35 @@ void MockVehicleFixture::disconnect()
     if (!gone) {
         failTest("Timeout waiting for vehicle disconnection");
     }
+}
+
+ParameterSnapshot::ParameterSnapshot(const QList<Fact*>& facts)
+{
+    _values.reserve(facts.size());
+    for (Fact* const fact : facts) {
+        _values.emplaceBack(fact, fact->rawValue());
+    }
+}
+
+bool ParameterSnapshot::restore(const QList<Fact*>& facts) const
+{
+    if (facts.size() != _values.size()) {
+        return false;
+    }
+    const QSet<Fact*> live(facts.cbegin(), facts.cend());
+    for (const auto& entry : _values) {
+        if (!entry.first || !live.contains(entry.first)) {
+            return false;
+        }
+    }
+    // A change signal from one Fact can destroy another.
+    for (const auto& [fact, value] : _values) {
+        if (!fact) {
+            return false;
+        }
+        if (fact->rawValue() != value) {
+            fact->containerSetRawValue(value);
+        }
+    }
+    return true;
 }

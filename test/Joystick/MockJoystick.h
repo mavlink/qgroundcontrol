@@ -2,9 +2,11 @@
 
 #include "JoystickSDL.h"
 
-/// Shared name for the reserved 0x0F0F:0x0F0F virtual RC radios: SDL registers the synthesized
+/// Emulate a supported OpenTX radio. SDL registers the synthesized
 /// gamepad mapping under the CRC-masked GUID (bus + VID:PID) and reports the mapping's name for
 /// later devices with the same ids, so every suite in the process must use the same name.
+inline constexpr quint16 kVirtualRCRadioVendor = 0x1209;
+inline constexpr quint16 kVirtualRCRadioProduct = 0x4F54;
 inline const QString kVirtualRCRadioName = QStringLiteral("Virtual RC Radio");
 
 /// A JoystickSDL backed by an SDL virtual joystick, which is detached on destruction

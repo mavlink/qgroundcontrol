@@ -45,3 +45,7 @@ if(LINUX)
     target_link_libraries(QGCAudio PRIVATE QGCPiperTts)
     target_compile_definitions(QGCAudio PRIVATE QGC_PIPER_TTS)
 endif()
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

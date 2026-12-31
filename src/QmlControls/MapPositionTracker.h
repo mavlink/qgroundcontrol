@@ -108,9 +108,7 @@ public:
     /// viewport or under an occluder.
     Q_INVOKABLE void evaluateOccluderFollow(const QPointF& vehicleScreenPoint, const QRectF& viewportRect, const QVariantList& occluderRects);
 
-#ifdef QGC_UNITTEST_BUILD
     void setResumeDelayMsForTest(int ms) { _resumeTimer.setInterval(ms); }
-#endif
 
 signals:
     /// Consumer sets its map center. firstPosition: first vehicle position,

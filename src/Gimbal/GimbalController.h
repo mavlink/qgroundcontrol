@@ -2,12 +2,12 @@
 
 #include <chrono>
 
-#include <QtCore/QTimer>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include "Gimbal.h"
 #include "MAVLinkMessageType.h"
 #include "QGCVideoStreamInfo.h"
+#include "ScheduledTask.h"
 #include "VehicleTypes.h"
 
 class MavlinkCameraControlInterface;
@@ -39,13 +39,10 @@ public:
     // These are public for creating unit tests
     static constexpr int kStopRepeatIntervalMs = 100;  ///< Between the stops for a gimbal that turns as another becomes the active one
 
-    struct Timings
-    {
-        std::chrono::milliseconds rateResend{500};             ///< Rate command resend period while an axis is moving
-        std::chrono::milliseconds statusRequestSpacing{1000};  ///< Minimum time between GIMBAL_MANAGER_STATUS interval requests, per gimbal
-    };
-    /// Shared by all vehicles. Change it only before the first one, as a test run does.
-    static Timings timings;
+    static constexpr std::chrono::milliseconds kRateResend{500};
+    static constexpr std::chrono::milliseconds kStatusRequestSpacing{1000};
+    /// Set before discovery or motion, while no rate command is pending.
+    void setScheduler(RuntimeScheduler& scheduler);
 
     Gimbal* activeGimbal() const { return _activeGimbal; }
     QmlObjectListModel* gimbals() const { return _gimbals; }
@@ -167,7 +164,8 @@ private:
     /// Forgets the active gimbal's rates, for a command that supersedes them. Sends nothing.
     void _endRates();
 
-    QTimer _rateSenderTimer;
+    RuntimeScheduler* _scheduler = RuntimeScheduler::orDefault(nullptr, this);
+    ScheduledTask _rateSender{_scheduler, this};
     Vehicle* _vehicle = nullptr;
     Gimbal* _activeGimbal = nullptr;
     bool _activeGimbalTurning = false;          ///< The last rates sent to it, by a drag too, were not a stop

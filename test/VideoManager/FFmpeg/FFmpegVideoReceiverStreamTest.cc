@@ -33,7 +33,7 @@ extern "C" {
 #include <libavformat/avformat.h>
 }
 
-using VideoTestHelpers::freeUdpPort;
+using VideoTestHelpers::reserveUdpPort;
 
 namespace {
 
@@ -151,7 +151,7 @@ void FFmpegVideoReceiverStreamTest::_testPlaysMockStreams()
     // For UDP the receiver listens and the server sends to it; servers listen on a free port.
     MockVideoStreamServer server;
     const bool receiverListens = (type == StreamType::RtpUdpH264) || (type == StreamType::RtpUdpH265) || (type == StreamType::MpegTsUdp);
-    QVERIFY(server.start(type, QStringLiteral("127.0.0.1"), receiverListens ? freeUdpPort() : 0));
+    QVERIFY(server.start(type, QStringLiteral("127.0.0.1"), receiverListens ? reserveUdpPort(*this) : 0));
     QUrl uri(server.servedUri());
     if (overTcp) {
         uri.setScheme(QStringLiteral("rtspt"));
@@ -201,7 +201,7 @@ void FFmpegVideoReceiverStreamTest::_testLowLatencyTakesSwappedPackets()
     }
 
     // Hold the first packet of each pair across readyRead signals so the test doesn't depend on UDP bursts.
-    const quint16 port = freeUdpPort();
+    const quint16 port = reserveUdpPort(*this);
     constexpr int kSwapCount = 10;
     int swapsRemaining = 0;
     QByteArray held;
@@ -250,7 +250,7 @@ void FFmpegVideoReceiverStreamTest::_testStopWhileConnectingIsPrompt_data()
 {
     QTest::addColumn<QString>("scheme");
 
-    // A server that accepts the connection and never answers, and a UDP port nobody sends to.
+    // A server that never answers, or a UDP stream that never delivers a complete frame.
     QTest::newRow("rtsp") << QStringLiteral("rtsp");
     QTest::newRow("mpeg-ts tcp") << QStringLiteral("tcp");
     QTest::newRow("rtp udp") << QStringLiteral("udp");
@@ -264,7 +264,8 @@ void FFmpegVideoReceiverStreamTest::_testStopWhileConnectingIsPrompt()
     QVERIFY(server.listen(QHostAddress::LocalHost));
     QSignalSpy connected(&server, &QTcpServer::newConnection);
     const bool listens = (scheme == QStringLiteral("udp"));
-    const quint16 udpPort = listens ? freeUdpPort() : 0;
+    const quint16 udpPort = listens ? reserveUdpPort(*this) : 0;
+    QVERIFY(!listens || udpPort != 0);
     const QString uri = listens ? QStringLiteral("udp://127.0.0.1:%1").arg(udpPort) : QStringLiteral("%1://127.0.0.1:%2/test").arg(scheme).arg(server.serverPort());
 
     // FFmpeg would wait this long for an answer by itself.
@@ -272,13 +273,24 @@ void FFmpegVideoReceiverStreamTest::_testStopWhileConnectingIsPrompt()
     sampleOften(*stream.receiver);
     stream.receiver->setActive(true);
     if (listens) {
-        // The session listens once the port is taken.
+        // Binding a probe can take the port from the receiver. Repeat the first fragment of one H.264 frame
+        // until the session counts it. Without the rest of the frame it stays in Connecting.
+        QUdpSocket sender;
+        const QByteArray fragment = QByteArray::fromHex("8060 0001 00000000 00000001 7c85ff");
         QVERIFY(UnitTest::waitForCondition(
-            [udpPort] {
-                QUdpSocket probe;
-                return !probe.bind(QHostAddress::AnyIPv4, udpPort, QAbstractSocket::DontShareAddress);
+            [&] {
+                const auto& session = stream.receiver->_session;
+                if (!session) {
+                    return false;
+                }
+                const auto rtp = session->counters().rtp;
+                if (rtp && rtp->packetsReceived > 0) {
+                    return true;
+                }
+                (void) sender.writeDatagram(fragment, QHostAddress::LocalHost, udpPort);
+                return false;
             },
-            TestTimeout::mediumDuration(), u"port bound"));
+            TestTimeout::mediumDuration(), u"RTP fragment received"));
     } else {
         QVERIFY_SIGNAL_COUNT_WAIT(connected, 1, TestTimeout::mediumMs());
     }
@@ -288,7 +300,7 @@ void FFmpegVideoReceiverStreamTest::_testStopWhileConnectingIsPrompt()
     stopping.start();
     stream.receiver->setActive(false);
     QCOMPARE(stream.receiver->state(), VideoReceiver::State::Stopped);
-    // The session's thread, blocked in FFmpeg, ends as soon as FFmpeg asks the interrupt callback.
+    // Stopping must interrupt the network wait before the connection timeout.
     QVERIFY(UnitTest::waitForCondition([&stream] { return _sessionsEnded(*stream.receiver); }, TestTimeout::shortDuration(), u"session ended"));
     QVERIFY2(stopping.elapsed() < TestTimeout::shortMs(), qPrintable(QString::number(stopping.elapsed())));
     QVERIFY(stream.errorSpy.isEmpty());
@@ -315,7 +327,7 @@ void FFmpegVideoReceiverStreamTest::_testRecordsStream()
     }
 
     MockVideoStreamServer server;
-    QVERIFY(server.start(StreamType::RtpUdpH264, QStringLiteral("127.0.0.1"), freeUdpPort()));
+    QVERIFY(server.start(StreamType::RtpUdpH264, QStringLiteral("127.0.0.1"), reserveUdpPort(*this)));
     FFmpegReceiverUnderTest stream(server.servedUri());
     sampleOften(*stream.receiver);
     if (!withOutput) {
@@ -371,7 +383,7 @@ void FFmpegVideoReceiverStreamTest::_testRecordingContinuesAfterReconnect()
         QSKIP("This GStreamer install lacks an H.264 encoder");
     }
 
-    const quint16 port = freeUdpPort();
+    const quint16 port = reserveUdpPort(*this);
     MockVideoStreamServer server;
     QVERIFY(server.start(StreamType::RtpUdpH264, QStringLiteral("127.0.0.1"), port));
     FFmpegReceiverUnderTest stream(server.servedUri(), true, std::chrono::seconds(1));
@@ -411,7 +423,7 @@ void FFmpegVideoReceiverStreamTest::_testOutputSetAgainWaitsForKeyframe()
     // Longer than the receiver's timeout, and shorter than that with the first picture's 5 s.
     constexpr int kKeyframeWaitMs = 2500;
 
-    const quint16 port = freeUdpPort();
+    const quint16 port = reserveUdpPort(*this);
     GstTest::FixtureRtpSender sender;
     QVERIFY2(sender.error().isEmpty(), qPrintable(sender.error()));
     FFmpegReceiverUnderTest stream(QStringLiteral("udp://127.0.0.1:%1").arg(port), true, std::chrono::seconds(1));

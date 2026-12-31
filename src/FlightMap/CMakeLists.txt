@@ -5,7 +5,7 @@
 
 qt_add_library(FlightMapModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     FlightMapModule
     URI QGroundControl.FlightMap
     VERSION 1.0
@@ -95,3 +95,5 @@ qt_add_resources(
         "${CMAKE_SOURCE_DIR}/src/FlightMap/Images/ZoomMinus.svg"
         "${CMAKE_SOURCE_DIR}/src/FlightMap/Images/ZoomPlus.svg"
 )
+
+qgc_configure_local_targets()

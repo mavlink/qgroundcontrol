@@ -8,17 +8,14 @@ if(NOT ANDROID)
     return()
 endif()
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         AndroidEvents.cc
         AndroidEvents.h
         AndroidInit.cc
         AndroidInterface.cc
         AndroidInterface.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # Android Serial Port Support
@@ -121,7 +118,7 @@ target_sources(
         ${_qtat_dir}/QAndroidScreen.cpp
         ${_qtat_dir}/QAndroidScreen.h
 )
-target_include_directories(QGCCore PRIVATE ${_qtat_dir})
+target_include_directories(QGCCore PUBLIC ${_qtat_dir})
 
 # Deploy Java sources to QGC_ANDROID_EXTRA_JAVA_SOURCES_DIR (added to build.gradle's source set)
 file(COPY "${_qtat_dir}/src/com/falsinsoft/qtandroidtools/AndroidScreen.java" DESTINATION "${QGC_ANDROID_EXTRA_JAVA_SOURCES_DIR}/com/falsinsoft/qtandroidtools")

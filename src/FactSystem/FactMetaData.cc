@@ -6,11 +6,10 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QtMath>
 
+#include "Fact.h"
 #include "JsonParsing.h"
 #include "MAVLinkLib.h"
 #include "QGCLoggingCategory.h"
-#include "SettingsManager.h"
-#include "UnitsSettings.h"
 
 QGC_LOGGING_CATEGORY(FactMetaDataLog, "FactSystem.FactMetaData")
 
@@ -48,39 +47,56 @@ const FactMetaData::BuiltInTranslation_s FactMetaData::_rgBuiltInTranslations[] 
 };
 // clang-format on
 
-// Translations driven by app settings
-// clang-format off
-const FactMetaData::AppSettingsTranslation_s FactMetaData::_rgAppSettingsTranslations[] = {
-    { "m",          "m",      FactMetaData::UnitHorizontalDistance,  UnitsSettings::HorizontalDistanceUnitsMeters, FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
-    { "meter",      "meter",  FactMetaData::UnitHorizontalDistance,  UnitsSettings::HorizontalDistanceUnitsMeters, FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
-    { "meters",     "meters", FactMetaData::UnitHorizontalDistance,  UnitsSettings::HorizontalDistanceUnitsMeters, FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
-    // NOTE: we've coined an artificial "raw unit" of "vertical metre" to separate it from the horizontal metre - a bit awkward but this is all the design permits
-    { "vertical m", "m",      FactMetaData::UnitVerticalDistance,    UnitsSettings::VerticalDistanceUnitsMeters,   FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
-    { "cm/px",      "cm/px",  FactMetaData::UnitHorizontalDistance,  UnitsSettings::HorizontalDistanceUnitsMeters, FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
-    { "m/s",        "m/s",    FactMetaData::UnitSpeed,               UnitsSettings::SpeedUnitsMetersPerSecond,     FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
-    { "C",          "C",      FactMetaData::UnitTemperature,         UnitsSettings::TemperatureUnitsCelsius,       FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
-    { "m^2",        "m^2",    FactMetaData::UnitArea,                UnitsSettings::AreaUnitsSquareMeters,         FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
-    { "m",          "ft",     FactMetaData::UnitHorizontalDistance,  UnitsSettings::HorizontalDistanceUnitsFeet,   FactMetaData::_metersToFeet,                        FactMetaData::_feetToMeters },
-    { "meter",      "ft",     FactMetaData::UnitHorizontalDistance,  UnitsSettings::HorizontalDistanceUnitsFeet,   FactMetaData::_metersToFeet,                        FactMetaData::_feetToMeters },
-    { "meters",     "ft",     FactMetaData::UnitHorizontalDistance,  UnitsSettings::HorizontalDistanceUnitsFeet,   FactMetaData::_metersToFeet,                        FactMetaData::_feetToMeters },
-    { "vertical m", "ft",     FactMetaData::UnitVerticalDistance,    UnitsSettings::VerticalDistanceUnitsFeet,     FactMetaData::_metersToFeet,                        FactMetaData::_feetToMeters },
-    { "cm/px",      "in/px",  FactMetaData::UnitHorizontalDistance,  UnitsSettings::HorizontalDistanceUnitsFeet,   FactMetaData::_centimetersToInches,                 FactMetaData::_inchesToCentimeters },
-    { "m^2",        "km^2",   FactMetaData::UnitArea,                UnitsSettings::AreaUnitsSquareKilometers,     FactMetaData::_squareMetersToSquareKilometers,      FactMetaData::_squareKilometersToSquareMeters },
-    { "m^2",        "ha",     FactMetaData::UnitArea,                UnitsSettings::AreaUnitsHectares,             FactMetaData::_squareMetersToHectares,              FactMetaData::_hectaresToSquareMeters },
-    { "m^2",        "ft^2",   FactMetaData::UnitArea,                UnitsSettings::AreaUnitsSquareFeet,           FactMetaData::_squareMetersToSquareFeet,            FactMetaData::_squareFeetToSquareMeters },
-    { "m^2",        "ac",     FactMetaData::UnitArea,                UnitsSettings::AreaUnitsAcres,                FactMetaData::_squareMetersToAcres,                 FactMetaData::_acresToSquareMeters },
-    { "m^2",        "mi^2",   FactMetaData::UnitArea,                UnitsSettings::AreaUnitsSquareMiles,          FactMetaData::_squareMetersToSquareMiles,           FactMetaData::_squareMilesToSquareMeters },
-    { "m/s",        "ft/s",   FactMetaData::UnitSpeed,               UnitsSettings::SpeedUnitsFeetPerSecond,       FactMetaData::_metersToFeet,                        FactMetaData::_feetToMeters },
-    { "m/s",        "mph",    FactMetaData::UnitSpeed,               UnitsSettings::SpeedUnitsMilesPerHour,        FactMetaData::_metersPerSecondToMilesPerHour,       FactMetaData::_milesPerHourToMetersPerSecond },
-    { "m/s",        "km/h",   FactMetaData::UnitSpeed,               UnitsSettings::SpeedUnitsKilometersPerHour,   FactMetaData::_metersPerSecondToKilometersPerHour,  FactMetaData::_kilometersPerHourToMetersPerSecond },
-    { "m/s",        "kn",     FactMetaData::UnitSpeed,               UnitsSettings::SpeedUnitsKnots,               FactMetaData::_metersPerSecondToKnots,              FactMetaData::_knotsToMetersPerSecond },
-    { "C",          "F",      FactMetaData::UnitTemperature,         UnitsSettings::TemperatureUnitsFarenheit,     FactMetaData::_celsiusToFarenheit,                  FactMetaData::_farenheitToCelsius },
-    { "g",          "g",      FactMetaData::UnitWeight,              UnitsSettings::WeightUnitsGrams,              FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
-    { "g",          "kg",     FactMetaData::UnitWeight,              UnitsSettings::WeightUnitsKg,                 FactMetaData::_gramsToKilograms,                    FactMetaData::_kilogramsToGrams },
-    { "g",          "oz",     FactMetaData::UnitWeight,              UnitsSettings::WeightUnitsOz,                 FactMetaData::_gramsToOunces,                       FactMetaData::_ouncesToGrams },
-    { "g",          "lbs",    FactMetaData::UnitWeight,              UnitsSettings::WeightUnitsLbs,                FactMetaData::_gramsToPunds,                        FactMetaData::_poundsToGrams },
-};
-// clang-format on
+namespace {
+
+FactMetaData::SettingsProvider s_factSettings;
+
+}  // namespace
+
+void FactMetaData::setSettingsProvider(SettingsProvider provider)
+{
+    s_factSettings = provider;
+}
+
+bool FactMetaData::applySettings(const QString& group)
+{
+    bool visible = true;
+    if (s_factSettings.adjustMetaData) {
+        s_factSettings.adjustMetaData(group, *this, visible);
+    }
+    return visible;
+}
+
+void FactMetaData::applyOverrides(const QJsonObject& fields, const FactMetaData& overrides)
+{
+    for (const QString& metaDataName : fields.keys()) {
+        if (metaDataName == _defaultValueJsonKey) {
+            qCDebug(FactMetaDataLog) << "  Setting default to" << overrides.rawDefaultValue();
+            setRawDefaultValue(overrides.rawDefaultValue());
+        } else if (metaDataName == _minJsonKey) {
+            qCDebug(FactMetaDataLog) << "  Setting min to" << overrides.rawMin();
+            setRawMin(overrides.rawMin());
+        } else if (metaDataName == _maxJsonKey) {
+            qCDebug(FactMetaDataLog) << "  Setting max to" << overrides.rawMax();
+            setRawMax(overrides.rawMax());
+        } else if (metaDataName == _decimalPlacesJsonKey) {
+            qCDebug(FactMetaDataLog) << "  Setting decimalPlaces to" << overrides.decimalPlaces();
+            setDecimalPlaces(overrides.decimalPlaces());
+        } else if (metaDataName == _enumValuesJsonKey) {
+            qCDebug(FactMetaDataLog) << "  Setting enumInfo to" << overrides.enumValues() << overrides.enumStrings();
+            setEnumInfo(overrides.enumStrings(), overrides.enumValues());
+        } else if (metaDataName == _enumBitmaskArrayJsonKey) {
+            qCDebug(FactMetaDataLog) << "  Setting bitmaskInfo to" << overrides.bitmaskValues() << overrides.bitmaskStrings();
+            setBitmaskInfo(overrides.bitmaskStrings(), overrides.bitmaskValues());
+        } else if (metaDataName == _longDescriptionJsonKey) {
+            qCDebug(FactMetaDataLog) << "  Setting longDesc to" << overrides.longDescription();
+            setLongDescription(overrides.longDescription());
+        } else if (metaDataName == _shortDescriptionJsonKey) {
+            qCDebug(FactMetaDataLog) << "  Setting shortDesc to" << overrides.shortDescription();
+            setShortDescription(overrides.shortDescription());
+        }
+    }
+}
 
 FactMetaData::FactMetaData(QObject* parent)
     : QObject(parent)
@@ -726,96 +742,6 @@ QVariant FactMetaData::_mavlinkGimbalDegreesToUserGimbalDegrees(const QVariant& 
     return (mavlinkGimbalDegrees.toDouble() * -1.0);
 }
 
-QVariant FactMetaData::_metersToFeet(const QVariant& meters)
-{
-    return QVariant((meters.toDouble() * 1.0) / constants.feetToMeters);
-}
-
-QVariant FactMetaData::_feetToMeters(const QVariant& feet)
-{
-    return QVariant(feet.toDouble() * constants.feetToMeters);
-}
-
-QVariant FactMetaData::_squareMetersToSquareKilometers(const QVariant& squareMeters)
-{
-    return QVariant(squareMeters.toDouble() * 0.000001);
-}
-
-QVariant FactMetaData::_squareKilometersToSquareMeters(const QVariant& squareKilometers)
-{
-    return QVariant(squareKilometers.toDouble() * 1000000.0);
-}
-
-QVariant FactMetaData::_squareMetersToHectares(const QVariant& squareMeters)
-{
-    return QVariant(squareMeters.toDouble() * 0.0001);
-}
-
-QVariant FactMetaData::_hectaresToSquareMeters(const QVariant& hectares)
-{
-    return QVariant(hectares.toDouble() * 10000.0);
-}
-
-QVariant FactMetaData::_squareMetersToSquareFeet(const QVariant& squareMeters)
-{
-    return QVariant(squareMeters.toDouble() * constants.squareMetersToSquareFeet);
-}
-
-QVariant FactMetaData::_squareFeetToSquareMeters(const QVariant& squareFeet)
-{
-    return QVariant(squareFeet.toDouble() * constants.feetToSquareMeters);
-}
-
-QVariant FactMetaData::_squareMetersToAcres(const QVariant& squareMeters)
-{
-    return QVariant(squareMeters.toDouble() * constants.squareMetersToAcres);
-}
-
-QVariant FactMetaData::_acresToSquareMeters(const QVariant& acres)
-{
-    return QVariant(acres.toDouble() * constants.acresToSquareMeters);
-}
-
-QVariant FactMetaData::_squareMetersToSquareMiles(const QVariant& squareMeters)
-{
-    return QVariant(squareMeters.toDouble() * constants.squareMetersToSquareMiles);
-}
-
-QVariant FactMetaData::_squareMilesToSquareMeters(const QVariant& squareMiles)
-{
-    return QVariant(squareMiles.toDouble() * constants.squareMilesToSquareMeters);
-}
-
-QVariant FactMetaData::_metersPerSecondToMilesPerHour(const QVariant& metersPerSecond)
-{
-    return QVariant(((metersPerSecond.toDouble() * 1.0) / constants.milesToMeters) * constants.secondsPerHour);
-}
-
-QVariant FactMetaData::_milesPerHourToMetersPerSecond(const QVariant& milesPerHour)
-{
-    return QVariant((milesPerHour.toDouble() * constants.milesToMeters) / constants.secondsPerHour);
-}
-
-QVariant FactMetaData::_metersPerSecondToKilometersPerHour(const QVariant& metersPerSecond)
-{
-    return QVariant((metersPerSecond.toDouble() / 1000.0) * constants.secondsPerHour);
-}
-
-QVariant FactMetaData::_kilometersPerHourToMetersPerSecond(const QVariant& kilometersPerHour)
-{
-    return QVariant((kilometersPerHour.toDouble() * 1000.0) / constants.secondsPerHour);
-}
-
-QVariant FactMetaData::_metersPerSecondToKnots(const QVariant& metersPerSecond)
-{
-    return QVariant((metersPerSecond.toDouble() * constants.secondsPerHour) / (1000.0 * constants.knotsToKPH));
-}
-
-QVariant FactMetaData::_knotsToMetersPerSecond(const QVariant& knots)
-{
-    return QVariant(knots.toDouble() * (1000.0 * constants.knotsToKPH / constants.secondsPerHour));
-}
-
 QVariant FactMetaData::_percentToNorm(const QVariant& percent)
 {
     return QVariant(percent.toDouble() / 100.0);
@@ -824,56 +750,6 @@ QVariant FactMetaData::_percentToNorm(const QVariant& percent)
 QVariant FactMetaData::_normToPercent(const QVariant& normalized)
 {
     return QVariant(normalized.toDouble() * 100.0);
-}
-
-QVariant FactMetaData::_centimetersToInches(const QVariant& centimeters)
-{
-    return QVariant((centimeters.toDouble() * 1.0) / constants.inchesToCentimeters);
-}
-
-QVariant FactMetaData::_inchesToCentimeters(const QVariant& inches)
-{
-    return QVariant(inches.toDouble() * constants.inchesToCentimeters);
-}
-
-QVariant FactMetaData::_celsiusToFarenheit(const QVariant& celsius)
-{
-    return QVariant((celsius.toDouble() * (9.0 / 5.0)) + 32);
-}
-
-QVariant FactMetaData::_farenheitToCelsius(const QVariant& farenheit)
-{
-    return QVariant((farenheit.toDouble() - 32) * (5.0 / 9.0));
-}
-
-QVariant FactMetaData::_kilogramsToGrams(const QVariant& kg)
-{
-    return QVariant(kg.toDouble() * 1000);
-}
-
-QVariant FactMetaData::_ouncesToGrams(const QVariant& oz)
-{
-    return QVariant(oz.toDouble() * constants.ouncesToGrams);
-}
-
-QVariant FactMetaData::_poundsToGrams(const QVariant& lbs)
-{
-    return QVariant(lbs.toDouble() * constants.poundsToGrams);
-}
-
-QVariant FactMetaData::_gramsToKilograms(const QVariant& g)
-{
-    return QVariant(g.toDouble() / 1000);
-}
-
-QVariant FactMetaData::_gramsToOunces(const QVariant& g)
-{
-    return QVariant(g.toDouble() / constants.ouncesToGrams);
-}
-
-QVariant FactMetaData::_gramsToPunds(const QVariant& g)
-{
-    return QVariant(g.toDouble() / constants.poundsToGrams);
 }
 
 void FactMetaData::setRawUnits(const QString& rawUnits)
@@ -935,57 +811,31 @@ size_t FactMetaData::typeToSize(ValueType_t type)
     }
 }
 
-void FactMetaData::_setAppSettingsTranslators()
+FactMetaData::UnitTranslation FactMetaData::_unitTranslation(const QString& rawUnits)
 {
-    disconnect(_appSettingsUnitsConnection);
-
-    // We can only translate between real numbers
-    if (_enumStrings.isEmpty() && ((type() == valueTypeDouble) || (type() == valueTypeFloat))) {
-        for (size_t i = 0; i < std::size(_rgAppSettingsTranslations); i++) {
-            const AppSettingsTranslation_s* pAppSettingsTranslation = &_rgAppSettingsTranslations[i];
-
-            if (_rawUnits.toLower() != pAppSettingsTranslation->rawUnits.toLower()) {
-                continue;
-            }
-
-            UnitsSettings* const settings = SettingsManager::instance()->unitsSettings();
-            Fact* settingsFact = nullptr;
-
-            switch (pAppSettingsTranslation->unitType) {
-            case UnitHorizontalDistance:
-                settingsFact = settings->horizontalDistanceUnits();
-                break;
-            case UnitVerticalDistance:
-                settingsFact = settings->verticalDistanceUnits();
-                break;
-            case UnitSpeed:
-                settingsFact = settings->speedUnits();
-                break;
-            case UnitArea:
-                settingsFact = settings->areaUnits();
-                break;
-            case UnitTemperature:
-                settingsFact = settings->temperatureUnits();
-                break;
-            case UnitWeight:
-                settingsFact = settings->weightUnits();
-                break;
-            default:
-                break;
-            }
-
-            if (settingsFact && (settingsFact->rawValue().toUInt() == pAppSettingsTranslation->unitOption)) {
-                _cookedUnits = pAppSettingsTranslation->cookedUnits;
-                setTranslators(pAppSettingsTranslation->rawTranslator, pAppSettingsTranslation->cookedTranslator);
-                _appSettingsUnitsConnection = connect(settingsFact, &Fact::rawValueChanged, this, &FactMetaData::_appSettingsUnitsChanged);
-                return;
-            }
+    if (s_factSettings.unitTranslation) {
+        const auto translation = s_factSettings.unitTranslation(rawUnits);
+        if (translation.rawTranslator && translation.cookedTranslator) {
+            return translation;
         }
     }
 
-    // "vertical m" is an artificial lookup unit - never show it to the user. Checking _cookedUnits
-    // rather than _rawUnits ensures a successful translation above is never overwritten.
-    if (_cookedUnits.compare(QStringLiteral("vertical m"), Qt::CaseInsensitive) == 0) {
+    // "vertical m" distinguishes the altitude preference from horizontal distance. Never display the lookup key.
+    const QString units = rawUnits.compare(QStringLiteral("vertical m"), Qt::CaseInsensitive) == 0 ? QStringLiteral("m") : rawUnits;
+    return {nullptr, units, _defaultTranslator, _defaultTranslator};
+}
+
+void FactMetaData::_setAppSettingsTranslators()
+{
+    disconnect(_appSettingsUnitsConnection);
+    if (_enumStrings.isEmpty() && (type() == valueTypeDouble || type() == valueTypeFloat)) {
+        const auto translation = _unitTranslation(_rawUnits);
+        _cookedUnits = translation.cookedUnits;
+        setTranslators(translation.rawTranslator, translation.cookedTranslator);
+        if (translation.preference) {
+            _appSettingsUnitsConnection = connect(translation.preference, &Fact::rawValueChanged, this, &FactMetaData::_appSettingsUnitsChanged);
+        }
+    } else if (_rawUnits.compare(QStringLiteral("vertical m"), Qt::CaseInsensitive) == 0) {
         _cookedUnits = QStringLiteral("m");
     }
 }
@@ -996,194 +846,79 @@ void FactMetaData::_appSettingsUnitsChanged()
     emit appSettingsUnitsChanged();
 }
 
-const FactMetaData::AppSettingsTranslation_s* FactMetaData::_findAppSettingsUnitsTranslation(const QString& rawUnits, UnitTypes type)
-{
-    for (size_t i = 0; i < std::size(_rgAppSettingsTranslations); i++) {
-        const AppSettingsTranslation_s* const pAppSettingsTranslation = &_rgAppSettingsTranslations[i];
-
-        if (rawUnits.toLower() != pAppSettingsTranslation->rawUnits.toLower()) {
-            continue;
-        }
-
-        uint unitOption = 0;
-        UnitsSettings* unitsSettings = SettingsManager::instance()->unitsSettings();
-        switch (type) {
-        case UnitHorizontalDistance:
-            unitOption = unitsSettings->horizontalDistanceUnits()->rawValue().toUInt();
-            break;
-        case UnitVerticalDistance:
-            unitOption = unitsSettings->verticalDistanceUnits()->rawValue().toUInt();
-            break;
-        case UnitArea:
-            unitOption = unitsSettings->areaUnits()->rawValue().toUInt();
-            break;
-        case UnitSpeed:
-            unitOption = unitsSettings->speedUnits()->rawValue().toUInt();
-            break;
-        case UnitTemperature:
-            unitOption = unitsSettings->temperatureUnits()->rawValue().toUInt();
-            break;
-        case UnitWeight:
-            unitOption = unitsSettings->weightUnits()->rawValue().toUInt();
-            break;
-        }
-
-        if ((pAppSettingsTranslation->unitType == type) && (pAppSettingsTranslation->unitOption == unitOption)) {
-            return pAppSettingsTranslation;
-        }
-    }
-
-    return nullptr;
-}
-
 QVariant FactMetaData::metersToAppSettingsHorizontalDistanceUnits(const QVariant& meters)
 {
-    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m", UnitHorizontalDistance);
-    if (pAppSettingsTranslation) {
-        return pAppSettingsTranslation->rawTranslator(meters);
-    } else {
-        return meters;
-    }
+    return _unitTranslation(QStringLiteral("m")).rawTranslator(meters);
 }
 
 QVariant FactMetaData::metersToAppSettingsVerticalDistanceUnits(const QVariant& meters)
 {
-    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("vertical m", UnitVerticalDistance);
-    if (pAppSettingsTranslation) {
-        return pAppSettingsTranslation->rawTranslator(meters);
-    } else {
-        return meters;
-    }
+    return _unitTranslation(QStringLiteral("vertical m")).rawTranslator(meters);
 }
 
 QVariant FactMetaData::appSettingsHorizontalDistanceUnitsToMeters(const QVariant& distance)
 {
-    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m", UnitHorizontalDistance);
-    if (pAppSettingsTranslation) {
-        return pAppSettingsTranslation->cookedTranslator(distance);
-    } else {
-        return distance;
-    }
+    return _unitTranslation(QStringLiteral("m")).cookedTranslator(distance);
 }
 
 QVariant FactMetaData::appSettingsVerticalDistanceUnitsToMeters(const QVariant& distance)
 {
-    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("vertical m", UnitVerticalDistance);
-    if (pAppSettingsTranslation) {
-        return pAppSettingsTranslation->cookedTranslator(distance);
-    } else {
-        return distance;
-    }
+    return _unitTranslation(QStringLiteral("vertical m")).cookedTranslator(distance);
 }
 
 QString FactMetaData::appSettingsHorizontalDistanceUnitsString()
 {
-    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m", UnitHorizontalDistance);
-    if (pAppSettingsTranslation) {
-        return pAppSettingsTranslation->cookedUnits;
-    } else {
-        return QStringLiteral("m");
-    }
+    return _unitTranslation(QStringLiteral("m")).cookedUnits;
 }
 
 QString FactMetaData::appSettingsVerticalDistanceUnitsString()
 {
-    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("vertical m", UnitVerticalDistance);
-    if (pAppSettingsTranslation) {
-        return pAppSettingsTranslation->cookedUnits;
-    } else {
-        return QStringLiteral("m");
-    }
+    return _unitTranslation(QStringLiteral("vertical m")).cookedUnits;
 }
 
 QString FactMetaData::appSettingsWeightUnitsString()
 {
-    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("g", UnitWeight);
-    if (pAppSettingsTranslation) {
-        return pAppSettingsTranslation->cookedUnits;
-    } else {
-        return QStringLiteral("g");
-    }
+    return _unitTranslation(QStringLiteral("g")).cookedUnits;
 }
 
 QVariant FactMetaData::squareMetersToAppSettingsAreaUnits(const QVariant& squareMeters)
 {
-    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m^2", UnitArea);
-    if (pAppSettingsTranslation) {
-        return pAppSettingsTranslation->rawTranslator(squareMeters);
-    } else {
-        return squareMeters;
-    }
+    return _unitTranslation(QStringLiteral("m^2")).rawTranslator(squareMeters);
 }
 
 QVariant FactMetaData::appSettingsAreaUnitsToSquareMeters(const QVariant& area)
 {
-    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m^2", UnitArea);
-    if (pAppSettingsTranslation) {
-        return pAppSettingsTranslation->cookedTranslator(area);
-    } else {
-        return area;
-    }
+    return _unitTranslation(QStringLiteral("m^2")).cookedTranslator(area);
 }
 
 QString FactMetaData::appSettingsAreaUnitsString()
 {
-    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m^2", UnitArea);
-    if (pAppSettingsTranslation) {
-        return pAppSettingsTranslation->cookedUnits;
-    } else {
-        return QStringLiteral("m^2");
-    }
+    return _unitTranslation(QStringLiteral("m^2")).cookedUnits;
 }
 
 QVariant FactMetaData::gramsToAppSettingsWeightUnits(const QVariant& grams)
 {
-    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("g", UnitWeight);
-    if (pAppSettingsTranslation) {
-        return pAppSettingsTranslation->rawTranslator(grams);
-    } else {
-        return grams;
-    }
+    return _unitTranslation(QStringLiteral("g")).rawTranslator(grams);
 }
 
 QVariant FactMetaData::appSettingsWeightUnitsToGrams(const QVariant& weight)
 {
-    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("g", UnitWeight);
-    if (pAppSettingsTranslation) {
-        return pAppSettingsTranslation->cookedTranslator(weight);
-    } else {
-        return weight;
-    }
+    return _unitTranslation(QStringLiteral("g")).cookedTranslator(weight);
 }
 
 QVariant FactMetaData::metersSecondToAppSettingsSpeedUnits(const QVariant& metersSecond)
 {
-    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m/s", UnitSpeed);
-    if (pAppSettingsTranslation) {
-        return pAppSettingsTranslation->rawTranslator(metersSecond);
-    } else {
-        return metersSecond;
-    }
+    return _unitTranslation(QStringLiteral("m/s")).rawTranslator(metersSecond);
 }
 
 QVariant FactMetaData::appSettingsSpeedUnitsToMetersSecond(const QVariant& speed)
 {
-    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m/s", UnitSpeed);
-    if (pAppSettingsTranslation) {
-        return pAppSettingsTranslation->cookedTranslator(speed);
-    } else {
-        return speed;
-    }
+    return _unitTranslation(QStringLiteral("m/s")).cookedTranslator(speed);
 }
 
 QString FactMetaData::appSettingsSpeedUnitsString()
 {
-    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m/s", UnitSpeed);
-    if (pAppSettingsTranslation) {
-        return pAppSettingsTranslation->cookedUnits;
-    } else {
-        return QStringLiteral("m/s");
-    }
+    return _unitTranslation(QStringLiteral("m/s")).cookedUnits;
 }
 
 double FactMetaData::cookedIncrement() const

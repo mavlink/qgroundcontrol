@@ -10,7 +10,6 @@
 #include <QtCore/QString>
 #include <QtMultimedia/QMediaFormat>
 #include <QtMultimedia/QMediaRecorder>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "PictureOrientation.h"
 #include "StreamCertificateTrust.h"
@@ -33,8 +32,6 @@ class QVideoSink;
 class VideoReceiver : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
 public:
     enum class State : uint8_t

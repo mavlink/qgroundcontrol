@@ -3,9 +3,8 @@
 # Components shared across different autopilot types
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         ESP8266Component.cc
         ESP8266Component.h
         ESP8266ComponentController.cc
@@ -26,14 +25,12 @@ target_sources(
         SyslinkComponentController.h
 )
 
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-
 # ----------------------------------------------------------------------------
 # Common AutoPilot Plugins QML Module
 # ----------------------------------------------------------------------------
 qt_add_library(AutoPilotPluginsCommonModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     AutoPilotPluginsCommonModule
     URI QGroundControl.AutoPilotPlugins.Common
     VERSION 1.0

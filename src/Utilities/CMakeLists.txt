@@ -22,7 +22,7 @@ add_subdirectory(StateMachine)
 add_subdirectory(Timing)
 target_link_libraries(
     QGCCore
-    PRIVATE
+    PUBLIC
         QGCAppMessages
         QGCConcurrency
         QGCDatabase

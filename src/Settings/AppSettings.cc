@@ -89,8 +89,14 @@ static QString androidAppSpecificSaveRoot()
 
 void AppSettings::_updateAndroidSavePath()
 {
-    QString rootPath;
+    // Temporary storage for unattended runs needs no shared-storage permission UI.
+    if (defaultSaveLocation == QStandardPaths::TempLocation) {
+        const QDir tempDir(QStandardPaths::writableLocation(defaultSaveLocation));
+        savePath()->setRawValue(tempDir.filePath(QCoreApplication::applicationName()));
+        return;
+    }
 
+    QString rootPath;
     if (!androidDontSaveToSDCard()->rawValue().toBool()) {
         // Without the storage permission this returns empty and launches the system permission UI. The result
         // comes back through _onAndroidStoragePermission().

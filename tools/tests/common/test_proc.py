@@ -189,9 +189,15 @@ def test_run_tee_streams_output_and_returns_exit_code(tmp_path: Path) -> None:
     assert output.read_text(encoding="utf-8").strip() == "streamed"
 
 
-def test_run_tee_falls_back_without_bash(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("wsl", [False, True], ids=["no-bash", "wsl-launcher"])
+def test_run_tee_falls_back_without_bash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, wsl: bool
+) -> None:
     output = tmp_path / "fallback.log"
-    monkeypatch.setattr("common.proc.shutil.which", lambda _name: None)
+    bash = str(tmp_path / "System32" / "bash.exe") if wsl else None
+    monkeypatch.setattr("common.proc.shutil.which", lambda _name: bash)
+    if wsl:
+        monkeypatch.setattr(sys, "platform", "win32")
     assert run_tee([sys.executable, "-c", "print('fallback')"], output) == 0
     assert output.read_text(encoding="utf-8").strip() == "fallback"
 

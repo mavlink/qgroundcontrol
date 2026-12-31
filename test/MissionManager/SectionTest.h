@@ -19,6 +19,7 @@ public:
 protected:
     void _createSpy(Section* section, MultiSignalSpy** sectionSpy);
     void _commonScanTest(Section* section);
+    void _checkSectionItems(Section& section, const QList<const MissionItem*>& expected = {});
 
     SimpleMissionItem* _simpleItem = nullptr;
 };

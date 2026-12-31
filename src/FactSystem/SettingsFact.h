@@ -2,7 +2,6 @@
 
 #include <QtCore/QObject>
 #include <QtCore/QString>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "Fact.h"
 
@@ -11,8 +10,6 @@
 class SettingsFact : public Fact
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
     // clang-format off
     /// Whether this setting should be shown in the UI. When false the setting is

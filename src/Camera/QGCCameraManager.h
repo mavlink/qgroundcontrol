@@ -39,9 +39,7 @@ class QGCCameraManager : public QObject
     Q_PROPERTY(int                            currentCamera         READ currentCamera         WRITE setCurrentCamera NOTIFY currentCameraChanged)
     // clang-format on
 
-#ifdef QGC_UNITTEST_BUILD
     friend class QGCCameraManagerTest;
-#endif
 
 public:
     explicit QGCCameraManager(Vehicle* vehicle);

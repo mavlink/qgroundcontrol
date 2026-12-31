@@ -7,9 +7,8 @@ if(NOT QGC_DISABLE_APM_PLUGIN_FACTORY)
     )
 endif()
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         APM.h
         APMFirmwarePlugin.cc
         APMFirmwarePlugin.h
@@ -26,8 +25,6 @@ target_sources(
         ArduSubFirmwarePlugin.cc
         ArduSubFirmwarePlugin.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 qgc_add_json_resources(json_firmware_plugin_apm)
 
@@ -123,7 +120,7 @@ qgc_add_big_resources(
 
 qt_add_library(APMFirmwareModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     APMFirmwareModule
     URI QGroundControl.FirmwarePlugin.APM
     VERSION 1.0

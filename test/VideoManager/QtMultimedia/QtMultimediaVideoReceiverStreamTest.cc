@@ -14,7 +14,7 @@
 #include "VideoTestHelpers.h"
 
 using QtMultimediaTest::ReceiverUnderTest;
-using VideoTestHelpers::freeUdpPort;
+using VideoTestHelpers::reserveUdpPort;
 
 void QtMultimediaVideoReceiverStreamTest::_ignorePlayerLogs()
 {
@@ -63,7 +63,7 @@ void QtMultimediaVideoReceiverStreamTest::_testPlaysMockStreams()
     // For UDP the receiver listens and the server sends to it; servers listen on a free port.
     MockVideoStreamServer server;
     const bool receiverListens = (type == StreamType::RtpUdpH264) || (type == StreamType::RtpUdpH265) || (type == StreamType::MpegTsUdp);
-    const quint16 port = receiverListens ? freeUdpPort() : 0;
+    const quint16 port = receiverListens ? reserveUdpPort(*this) : 0;
     QVERIFY(server.start(type, QStringLiteral("127.0.0.1"), port));
 
     _ignorePlayerLogs();
@@ -94,7 +94,7 @@ void QtMultimediaVideoReceiverStreamTest::_testDetachingOutputDoesNotBlock()
         QSKIP("This GStreamer install lacks an H.264 encoder");
     }
 
-    const quint16 port = freeUdpPort();
+    const quint16 port = reserveUdpPort(*this);
     MockVideoStreamServer server;
     QVERIFY(server.start(StreamType::RtpUdpH264, QStringLiteral("127.0.0.1"), port));
     _ignorePlayerLogs();
@@ -160,7 +160,7 @@ void QtMultimediaVideoReceiverStreamTest::_testRecordsStream()
     }
 
     MockVideoStreamServer server;
-    QVERIFY(server.start(StreamType::RtpUdpH264, QStringLiteral("127.0.0.1"), freeUdpPort()));
+    QVERIFY(server.start(StreamType::RtpUdpH264, QStringLiteral("127.0.0.1"), reserveUdpPort(*this)));
     _ignorePlayerLogs();
     _ignoreEncoderFallbacks();
     ReceiverUnderTest stream(server.servedUri());

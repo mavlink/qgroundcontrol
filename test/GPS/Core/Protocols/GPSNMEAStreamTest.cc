@@ -20,6 +20,7 @@
 #include "GPSObservation.h"
 #include "GPSProtocolRuntime.h"
 #include "NMEASentence.h"
+#include "PropertyTesting.h"
 #include "Protocols/Support/GPSEventSummary.h"
 #include "Protocols/Support/GPSProtocolTestData.h"
 #include "Protocols/Support/ProtocolTestPackets.h"
@@ -506,6 +507,25 @@ void GPSNMEAStreamTest::_gnsReset()
     QCOMPARE(receiver.position.navigation.timestampUs, receiver.clock.nowUs());
     QVERIFY(std::isnan(receiver.position.navigation.horizontalAccuracyMeters));
     QCOMPARE(receiver.position.navigation.satellitesUsed, std::optional<uint8_t>(8));
+}
+
+void GPSNMEAStreamTest::_recoverAfterCorruptFrame()
+{
+    RC_QT_PROP("the first good fix after a damaged sentence survives arbitrary read boundaries", [] {
+        QByteArray damaged = nmeaBytes(gns("123519"));
+        const auto offset = *rc::gen::inRange(1, static_cast<int>(damaged.indexOf('*')));
+        if (*rc::gen::arbitrary<bool>()) {
+            damaged.truncate(offset);
+        } else {
+            damaged[offset] ^= 1;
+        }
+        const QByteArray input = damaged + nmeaBytes(gga("123520"));
+        const int chunk = *rc::gen::inRange(1, static_cast<int>(input.size()) + 1);
+        NMEAReceiver receiver;
+        receiver.feedChunks(bytesOf(input), chunk);
+        RC_ASSERT(receiver.positionCount() == 1);
+        RC_ASSERT(receiver.position.navigation.satellitesUsed.value_or(0) == 8);
+    });
 }
 
 void GPSNMEAStreamTest::_malformedFixReports_data()

@@ -17,7 +17,7 @@ set(FAULT
 find_package(Qt6 REQUIRED COMPONENTS Core)
 set(CMAKE_CXX_STANDARD 20)
 set(QGC_ENABLE_WERROR OFF)
-include("${QGC_MODULE_DIR}/CompilerWarnings.cmake")
+include("${QGC_MODULE_DIR}/TargetPolicy.cmake")
 include("${QGC_MODULE_DIR}/Helpers.cmake")
 
 set(_generated "#pragma once\nconstexpr int generated = 1;\n")
@@ -62,4 +62,4 @@ elseif(FAULT STREQUAL "include")
     target_include_directories(Unrelated PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 endif()
 
-qgc_configure_directory_targets("${CMAKE_CURRENT_SOURCE_DIR}")
+qgc_configure_local_targets()

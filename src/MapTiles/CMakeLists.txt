@@ -77,7 +77,7 @@ target_include_directories(
         ${CMAKE_CURRENT_SOURCE_DIR}/../Settings
 )
 
-target_link_libraries(QGCCore PRIVATE QGCMapTiles)
+target_link_libraries(QGCCore PUBLIC QGCMapTiles)
 
 target_precompile_headers(
     QGCMapTiles
@@ -92,3 +92,5 @@ target_precompile_headers(
         <QtPositioning/QGeoCoordinate>
         <QtQml/QQmlEngine>
 )
+
+qgc_configure_local_targets()

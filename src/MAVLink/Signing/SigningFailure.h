@@ -4,14 +4,12 @@
 
 #include <QtCore/QObject>
 #include <QtCore/QString>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 /// \brief Reason a signing operation failed. Used by SigningController error path and Vehicle::signingFailed.
 ///
 class SigningFailure
 {
     Q_GADGET
-    QML_VALUE_TYPE(signingFailure)
 
 public:
     enum class Reason : uint8_t

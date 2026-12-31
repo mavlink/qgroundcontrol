@@ -2,9 +2,7 @@
 
 #include <QtCore/QSettings>
 
-#include "QGCCorePlugin.h"
 #include "QGCLoggingCategory.h"
-#include "SettingsManager.h"
 
 QGC_LOGGING_CATEGORY(SettingsFactLog, "FactSystem.SettingsFact")
 
@@ -25,8 +23,7 @@ SettingsFact::SettingsFact(const QString& settingsGroup, FactMetaData* metaData,
         settings.beginGroup(_settingsGroup);
     }
 
-    // Allow core plugin a chance to override the default value
-    SettingsManager::adjustSettingMetaData(settingsGroup, *metaData, _userVisible);
+    _userVisible = metaData->applySettings(settingsGroup);
     setMetaData(metaData);
 
     if (metaData->defaultValueAvailable()) {

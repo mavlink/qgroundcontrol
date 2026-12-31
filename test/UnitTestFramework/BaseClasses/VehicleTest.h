@@ -92,7 +92,9 @@ protected:
     {
         Parameters,
         Commands,
+        Plans,
         CameraSteps,
+        Gimbal,
     };
 
     /// Share one clock among the selected controllers of this vehicle. Before connecting, this applies to the
@@ -160,6 +162,7 @@ protected:
 
 private:
     QPointer<ManualScheduler> _manualClock;
+    QList<quint32> _recentMessages;
 
     bool _sharedVehicleUsable() const;
     /// Waits for the shared vehicle to be as it was after connecting
@@ -173,32 +176,6 @@ private:
     MAV_AUTOPILOT _autopilotType = MAV_AUTOPILOT_PX4;
     WaitFor _waitFor = WaitFor::InitialConnect;
     bool _skipInitialConnect = false;
-};
-
-/// Convenience class for ArduPilot-specific vehicle tests
-class VehicleTestAPM : public VehicleTest
-{
-    Q_OBJECT
-
-public:
-    explicit VehicleTestAPM(QObject* parent = nullptr)
-        : VehicleTest(parent)
-    {
-        setAutopilotType(MAV_AUTOPILOT_ARDUPILOTMEGA);
-    }
-};
-
-/// Convenience class for Betaflight-specific vehicle tests
-class VehicleTestBetaflight : public VehicleTest
-{
-    Q_OBJECT
-
-public:
-    explicit VehicleTestBetaflight(QObject* parent = nullptr)
-        : VehicleTest(parent)
-    {
-        setAutopilotType(MAV_AUTOPILOT_BETAFLIGHT);
-    }
 };
 
 /// Test fixture whose vehicle never runs the initial connect sequence, so it has no parameters.

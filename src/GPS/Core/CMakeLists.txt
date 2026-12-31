@@ -55,3 +55,7 @@ target_link_libraries(
 foreach(directory Common NMEA RTCM Transport Protocols)
     add_subdirectory(${directory})
 endforeach()
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

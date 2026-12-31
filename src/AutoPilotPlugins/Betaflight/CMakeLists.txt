@@ -3,20 +3,17 @@
 # Betaflight-specific vehicle setup
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         BetaflightAutoPilotPlugin.cc
         BetaflightAutoPilotPlugin.h
         BetaflightSafetyComponent.cc
         BetaflightSafetyComponent.h
 )
 
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-
 qt_add_library(AutoPilotPluginsBetaflightModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     AutoPilotPluginsBetaflightModule
     URI QGroundControl.AutoPilotPlugins.Betaflight
     VERSION 1.0

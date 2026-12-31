@@ -3,9 +3,8 @@
 # Image geotagging from flight logs
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         DataFlashParser.cc
         DataFlashParser.h
         GeoTagController.cc
@@ -17,14 +16,12 @@ target_sources(
         ULogParser.h
 )
 
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-
 # ----------------------------------------------------------------------------
 # QML Module for GeoTag UI
 # ----------------------------------------------------------------------------
 qt_add_library(GeoTagModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     GeoTagModule
     URI QGroundControl.AnalyzeView.GeoTag
     VERSION 1.0

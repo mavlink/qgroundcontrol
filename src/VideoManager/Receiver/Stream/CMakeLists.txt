@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    QGCCore
+    QGCVideoReceiver
     PRIVATE
         DisplayOrientation.cc
         DisplayOrientation.h
@@ -26,5 +26,4 @@ target_sources(
         VideoStreamUri.cc
         VideoStreamUri.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCVideoReceiver PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

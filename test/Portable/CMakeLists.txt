@@ -138,6 +138,12 @@ target_link_libraries(WireFieldsTest PRIVATE QGCWire)
 qgc_add_portable_test(BackgroundJobTest ../Utilities/Concurrency/BackgroundJobTest)
 target_link_libraries(BackgroundJobTest PRIVATE QGCConcurrency)
 
+if(NOT TARGET QGCTestTiming)
+    add_subdirectory(../Utilities/Timing/Support TimingSupport)
+endif()
+qgc_add_portable_test(ScheduledTaskTest ../Utilities/Timing/ScheduledTaskTest)
+target_link_libraries(ScheduledTaskTest PRIVATE QGCTestTiming)
+
 qgc_add_portable_test(ExponentialBackoffTest ../Utilities/Timing/ExponentialBackoffTest)
 target_link_libraries(ExponentialBackoffTest PRIVATE QGCTiming)
 
@@ -202,3 +208,5 @@ qgc_add_portable_test(GeoTest ../Utilities/Geo/GeoTest)
 target_link_libraries(GeoTest PRIVATE QGCGeoMath)
 qgc_add_benchmark_support(GeoTest)
 qgc_add_property_support(GeoTest)
+
+qgc_configure_local_targets()

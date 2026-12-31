@@ -3,9 +3,8 @@
 # Reusable QML UI controls and controllers
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         ColoredSvgImageProvider.cc
         ColoredSvgImageProvider.h
         FactValueGrid.cc
@@ -71,8 +70,6 @@ target_sources(
         ServoOutputMonitorController.h
 )
 
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-
 # ----------------------------------------------------------------------------
 # QML Controls Module
 # ----------------------------------------------------------------------------
@@ -85,7 +82,7 @@ set_source_files_properties(
         QT_QML_SINGLETON_TYPE TRUE
 )
 
-qt_add_qml_module(
+qgc_add_qml_module(
     QGroundControlControlsModule
     URI QGroundControl.Controls
     VERSION 1.0

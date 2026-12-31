@@ -11,9 +11,7 @@
 class QmlObjectListModel;
 class MultiVehicleManager;
 class Vehicle;
-#ifdef QGC_UNITTEST_BUILD
 class PlanMasterControllerTest;
-#endif
 
 /// \brief Master controller for mission, fence, rally
 ///
@@ -24,16 +22,12 @@ class PlanMasterController : public QObject
     Q_MOC_INCLUDE("QmlObjectListModel.h")
     Q_MOC_INCLUDE("Vehicle.h")
 
-#ifdef QGC_UNITTEST_BUILD
     friend class PlanMasterControllerTest;
-#endif
 
 public:
     PlanMasterController(QObject* parent = nullptr);
-#ifdef QGC_UNITTEST_BUILD
     // Used by test code to create master controller with specific firmware/vehicle type
     PlanMasterController(MAV_AUTOPILOT firmwareType, MAV_TYPE vehicleType, QObject* parent = nullptr);
-#endif
 
     ~PlanMasterController();
 
@@ -176,12 +170,6 @@ private:
     void _clearElementDirtyStates();
     void _clearCurrentPlanFile();
     bool _loadPlanJson(const QByteArray& bytes, QString& errorString);
-
-#ifdef QGC_UNITTEST_BUILD
-    // Used by unit tests to set dirty flags for initial state
-    void _setDirtyForSaveUnitTest(bool dirtyForSave) { _dirtyForSave = dirtyForSave; }
-    void _setDirtyForUploadUnitTest(bool dirtyForUpload) { _dirtyForUpload = dirtyForUpload; }
-#endif
 
     MultiVehicleManager* _multiVehicleMgr = nullptr;
     Vehicle* _controllerVehicle = nullptr;  ///< Offline controller vehicle

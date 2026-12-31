@@ -19,14 +19,16 @@ private slots:
     void _px4SendsAmslConvertedAltitude();
 };
 
-class GuidedModeROIAPMTest : public VehicleTestAPM
+class GuidedModeROIAPMTest : public VehicleTest
 {
     Q_OBJECT
 
 public:
     explicit GuidedModeROIAPMTest(QObject* parent = nullptr)
-        : VehicleTestAPM(parent)
-    {}
+        : VehicleTest(parent)
+    {
+        setAutopilotType(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    }
 
 private slots:
     void _apmSendsRelativeAltitude();

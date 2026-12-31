@@ -8,6 +8,10 @@
 class QtMultimediaVideoReceiverStreamTest : public GStreamerTestBase
 {
     Q_OBJECT
+    Q_CLASSINFO("durationMs._testPlaysMockStreams", "9800")
+    Q_CLASSINFO("durationMs._testDetachingOutputDoesNotBlock", "3900")
+    Q_CLASSINFO("durationMs._testPlaysRtspOverTcp", "4500")
+    Q_CLASSINFO("durationMs._testRecordsStream", "3800")
 
 private:
     void _ignorePlayerLogs();

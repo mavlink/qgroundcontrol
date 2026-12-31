@@ -10,7 +10,7 @@
 #include "VideoTestHelpers.h"
 
 using QtMultimediaTest::ReceiverUnderTest;
-using VideoTestHelpers::freeUdpPort;
+using VideoTestHelpers::reserveUdpPort;
 
 void QtMultimediaVideoReceiverTest::sampleOften(QtMultimediaVideoReceiver& receiver)
 {
@@ -47,7 +47,7 @@ void QtMultimediaVideoReceiverTest::_testRecordingNeedsActiveStream()
 {
     const QString file = tempFilePath(QStringLiteral("stream.mkv"));
 
-    ReceiverUnderTest stream(QStringLiteral("udp://127.0.0.1:%1").arg(freeUdpPort()));
+    ReceiverUnderTest stream(QStringLiteral("udp://127.0.0.1:%1").arg(reserveUdpPort(*this)));
     expectLogMessage("Video.VideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("not active")));
     stream.receiver->startRecording(file, VideoReceiver::FileFormat::Mkv);
     verifyExpectedLogMessage();
@@ -63,7 +63,7 @@ void QtMultimediaVideoReceiverTest::_testStartWhileRecordingIsRefused()
     _ignorePlayerLogs();
     _ignoreEncoderFallbacks();
     // Nobody sends the stream, so the recorder waits for its first frame.
-    ReceiverUnderTest stream(QStringLiteral("udp://127.0.0.1:%1").arg(freeUdpPort()));
+    ReceiverUnderTest stream(QStringLiteral("udp://127.0.0.1:%1").arg(reserveUdpPort(*this)));
     stream.receiver->setActive(true);
     stream.receiver->startRecording(tempFilePath(QStringLiteral("first.mkv")), VideoReceiver::FileFormat::Mkv);
     const QtVideoRecorder* const recorder = stream.receiver->_recorder;
@@ -93,7 +93,7 @@ void QtMultimediaVideoReceiverTest::_testClosingEndsRecordingNotStarted()
     _ignoreEncoderFallbacks();
     {
         // Nobody sends the stream, so the recorder waits for its first frame, with the file open.
-        ReceiverUnderTest stream(QStringLiteral("udp://127.0.0.1:%1").arg(freeUdpPort()));
+        ReceiverUnderTest stream(QStringLiteral("udp://127.0.0.1:%1").arg(reserveUdpPort(*this)));
         stream.receiver->setActive(true);
         stream.receiver->startRecording(file, VideoReceiver::FileFormat::Mkv);
         QVERIFY(stream.receiver->_recorder->active());
@@ -113,7 +113,7 @@ void QtMultimediaVideoReceiverTest::_testRecordingUsesEncodingSet()
     _ignorePlayerLogs();
     _ignoreEncoderFallbacks();
     // Nobody sends the stream, so the recorder waits for its first frame, set up as the recording was started.
-    ReceiverUnderTest stream(QStringLiteral("udp://127.0.0.1:%1").arg(freeUdpPort()));
+    ReceiverUnderTest stream(QStringLiteral("udp://127.0.0.1:%1").arg(reserveUdpPort(*this)));
     stream.receiver->setActive(true);
     stream.receiver->startRecording(tempFilePath(QStringLiteral("first.mkv")), VideoReceiver::FileFormat::Mkv, encoding);
     const QtVideoRecorder* const recorder = stream.receiver->_recorder;

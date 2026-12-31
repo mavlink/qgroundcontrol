@@ -13,8 +13,6 @@
 #include <QtCore/QPointer>
 #include <QtCore/QRectF>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QScopeGuard>
-#include <QtCore/QSettings>
 #include <QtCore/QtMath>
 #include <QtCore/QtNumeric>
 #include <QtGui/QGuiApplication>
@@ -36,6 +34,7 @@
 #include "BuildingGeometry.h"
 #include "Fact.h"
 #include "FileFixtures.h"
+#include "FlightMapViewFixture.h"
 #include "FlyViewSettings.h"
 #include "GPSManager.h"
 #include "GPSProtocolMath.h"
@@ -161,34 +160,7 @@ void FlyViewGeoUITest::_testEngineEnabledAtStartup()
     // adapter writes these same values, so expectations are constants, not read-backs.
     const QGeoCoordinate savedCenter(-33.8568, 151.2153);
     constexpr double kSavedZoom = 12.0;
-    const QString settingsGroup = QStringLiteral("FlightMapPosition");
-    const QStringList settingsKeys = {QStringLiteral("Latitude"), QStringLiteral("Longitude"), QStringLiteral("FlightMapZoom")};
-    QVariantList previousValues;
-    const QGeoCoordinate previousPosition = QGroundControlQmlGlobal::flightMapPosition();
-    const double previousZoom = QGroundControlQmlGlobal::flightMapZoom();
-    {
-        QSettings settings;
-        settings.beginGroup(settingsGroup);
-        for (const QString& key : settingsKeys) {
-            previousValues.append(settings.value(key));
-        }
-        settings.setValue(settingsKeys[0], savedCenter.latitude());
-        settings.setValue(settingsKeys[1], savedCenter.longitude());
-        settings.setValue(settingsKeys[2], kSavedZoom);
-    }
-    // The loaded view is also cached in memory, where later tests would inherit it
-    const auto savedViewGuard = qScopeGuard([&settingsGroup, &settingsKeys, &previousValues, previousPosition, previousZoom] {
-        QGroundControlQmlGlobal::setFlightMapViewForTest(previousPosition, previousZoom);
-        QSettings settings;
-        settings.beginGroup(settingsGroup);
-        for (qsizetype i = 0; i < settingsKeys.size(); i++) {
-            if (previousValues[i].isValid()) {
-                settings.setValue(settingsKeys[i], previousValues[i]);
-            } else {
-                settings.remove(settingsKeys[i]);
-            }
-        }
-    });
+    const auto savedViewGuard = TestFixtures::saveFlightMapView(savedCenter, kSavedZoom);
 
     QVERIFY_NO_FAILURE(startUI());
 

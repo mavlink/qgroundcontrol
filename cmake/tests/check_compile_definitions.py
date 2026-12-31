@@ -1,0 +1,47 @@
+"""Check effective definitions after CMake has propagated usage requirements."""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+database, application, *groups = sys.argv[1:]
+tests = {"QGCUnitTests", *groups}
+consumers = tests | {application, "QGCCore", "QGCAppStartup", "QGCComms", "QGCCommsConsumer"}
+mocklink_targets = consumers | {"QGCComms_verify_interface_header_sets"}
+seen = set()
+
+for entry in json.loads(Path(database).read_text(encoding="utf-8")):
+    command = entry["command"]
+    # Older CMake versions only give the object path in the command.
+    output = entry.get("output", command).replace("\\", "/")
+    match = re.search(r"CMakeFiles/([^/]+)\.dir/", output)
+    if not match:
+        continue
+    target = match[1]
+    seen.add(target)
+    flags = set(
+        re.findall(
+            r"[-/]D(QGC_UNITTEST_BUILD|QGC_ENABLE_MOCKLINK|QT_QML_NO_CACHEGEN|QGC_FFMPEG_VIDEO|QGC_FFMPEG_LIB[A-Z]+_MAJOR)\b",
+            command,
+        )
+    )
+    expected = set()
+    if target in tests or "QGC_PORTABLE_TEST" in command:
+        expected.add("QGC_UNITTEST_BUILD")
+    if target in mocklink_targets or target.startswith(
+        ("QGCCore_resources_", "QGCComms_resources_")
+    ):
+        expected.add("QGC_ENABLE_MOCKLINK")
+    if target == "QGCFFmpegVideo":
+        expected.update(f"QGC_FFMPEG_LIB{lib}_MAJOR" for lib in ("AVCODEC", "AVFORMAT", "AVUTIL"))
+    if "QGCFFmpegTests" in tests and Path(entry["file"]).name in {
+        "VideoBackend.cc",
+        "VideoReceiverContractTest.cc",
+    }:
+        expected.add("QGC_FFMPEG_VIDEO")
+    if flags != expected:
+        sys.exit(f"{target} ({entry['file']}) has {sorted(flags)}, expected {sorted(expected)}")
+
+if missing := consumers - seen:
+    sys.exit(f"No compile commands for {sorted(missing)}")

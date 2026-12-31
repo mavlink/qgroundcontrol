@@ -3,7 +3,7 @@
 # Tests for serial port detection and communication links
 # ============================================================================
 
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_subdirectory(Bluetooth)
 

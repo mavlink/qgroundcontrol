@@ -19,4 +19,8 @@ target_sources(
             QGCCommandLineParser.h
 )
 
-target_link_libraries(QGCCore PRIVATE QGCCommandLine)
+target_link_libraries(QGCCore PUBLIC QGCCommandLine)
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

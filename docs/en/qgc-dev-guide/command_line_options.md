@@ -72,7 +72,7 @@ These are options of the test program, `QGCUnitTests`, which is built with `QGC_
 | `--unittest:name`              | Runs the named suite. A bare `--unittest` runs all suites except those marked standalone.        |
 | `--unittest-stress:count`      | Repeats unit tests `count` times (`count > 0`). Combine with `--unittest:name` to select a test. |
 | `--unittest-output:file`       | Writes JUnit XML per suite, adding the suite name and any shard number before `.xml`.            |
-| `--unittest-shard:index/count` | Runs every `count`-th test function of a single test, starting at `index` (1-based).             |
+| `--unittest-shard:index/count` | Runs shard `index` of `count` (1-based). A function and its data rows always run together.       |
 | `--label:labels`               | Matches any listed label with `--list-tests` or bare `--unittest`, e.g. `--label:Unit,Vehicle`.  |
 | `--list-tests`                 | Lists the registered tests (combine with `--label` to filter) and exits.                         |
 | `--onscreen`                   | Shows test windows on screen instead of running offscreen.                                       |

@@ -49,7 +49,7 @@ LINUX_COVERAGE = {
 LINUX_HOST = mod.Host(
     cpus=4, memory=8 * mod.GIB, compiler="c++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0"
 )
-HOST_ONLY_ENV = ("ImageOS", "ImageVersion", "VCToolsVersion", "VSCMD_VER", "CXX")
+HOST_ONLY_ENV = ("ImageOS", "ImageVersion", "VCToolsVersion", "VSCMD_VER", "CXX", "CCACHE_DISABLE")
 
 
 def test_setup_section_matches_snapshot(

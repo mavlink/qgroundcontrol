@@ -4,16 +4,16 @@
 #include <QtCore/QSettings>
 
 #include "AppSettings.h"
-#include "QtMultimediaVideoReceiver.h"
+#include "QtMultimedia/QtMultimediaVideoReceiver.h"
 #include "SettingsManager.h"
 #include "VideoSettings.h"
 
 #ifdef QGC_GST_STREAMING
-#include "GStreamerVideoBackend.h"
+#include "GStreamer/GStreamerVideoBackend.h"
 #endif
 
 #ifdef QGC_FFMPEG_VIDEO
-#include "FFmpegVideoReceiver.h"
+#include "FFmpeg/FFmpegVideoReceiver.h"
 #endif
 
 namespace {
@@ -24,16 +24,21 @@ class QtMultimediaVideoBackend final : public VideoBackend
 public:
     Capabilities capabilities() const override
     {
-#ifdef QGC_FFMPEG_VIDEO
-        // The FFmpeg receiver, which such a build offers too, decodes in hardware unless the CPU video path is forced.
-        return {.gpuVideoPath = true};
-#else
-        return {};
-#endif
+        // The optional FFmpeg receiver decodes in hardware unless the CPU video path is forced.
+        return {.gpuVideoPath = hasFFmpeg()};
     }
 };
 
 }  // namespace
+
+bool VideoBackend::hasFFmpeg()
+{
+#ifdef QGC_FFMPEG_VIDEO
+    return true;
+#else
+    return false;
+#endif
+}
 
 VideoBackend& VideoBackend::instance()
 {

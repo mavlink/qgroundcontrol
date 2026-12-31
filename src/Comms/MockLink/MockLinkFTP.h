@@ -72,6 +72,8 @@ public:
         _burstsServed = 0;
     }
 
+    static constexpr int kBurstPacketCount = 9;
+
     /// Drops the burst data packet at the given file offset, once, to force a hole the client must fill.
     void setDropBurstPacketOnce(uint32_t offset)
     {
@@ -79,12 +81,12 @@ public:
         _dropBurstPacketPending = true;
     }
 
-    /// Sends the burst data packet at the given file offset after the rest of its burst, once, keeping its
-    /// original sequence number, as a late packet from an earlier burst arrives on a real link.
-    void setReorderBurstPacketOnce(uint32_t offset)
+    /// Deliver the packet at this offset at the end of its burst with its original sequence number.
+    /// A duplicate is also sent in its original position.
+    void setLateBurstPacketOnce(uint32_t offset, bool duplicate)
     {
-        _reorderBurstPacketOffset = offset;
-        _reorderBurstPacketPending = true;
+        _lateBurstPacketOffset = offset;
+        _duplicateBurstPacket = duplicate;
     }
 
     /// Goes quiet after packetCount packets of each burst, without marking the burst complete, as a download
@@ -106,7 +108,9 @@ public:
     /// Called to handle an FTP message
     void mavlinkMessageReceived(const mavlink_message_t& message);
 
-    void enableRandomDrops(bool enable) { _randomDropsEnabled = enable; }
+    void dropNextBurstRequest() { _dropNextBurst = true; }
+    void holdNextDirectoryReply() { _holdNextDirectoryReply = true; }
+    void releaseHeldReply();
 
     /// Returns the list of remote paths which have been uploaded in this session.
     QStringList uploadedFiles() const { return _uploadedFiles.keys(); }
@@ -146,22 +150,6 @@ public:
     /// When true, @MAV_LOG listings start with "D." and "D.." entries, as ArduPilot sends.
     void setLogDirDotEntries(bool enabled) { _logDirDotEntries = enabled; }
 
-    /// Array of failure modes you can cycle through for testing. By looping through this array you can avoid
-    /// hardcoding the specific error modes in your unit test. This way when new error modes are added your unit test
-    /// code may not need to be modified.
-    // clang-format off
-    static constexpr const ErrorMode_t rgFailureModes[] = {
-        errModeNoResponse,
-        errModeNakResponse,
-        errModeNoSecondResponse,
-        errModeNakSecondResponse,
-        errModeBadSequence,
-    };
-    // clang-format on
-
-    /// The number of ErrorModes in the rgFailureModes array.
-    static constexpr const size_t cFailureModes = std::size(MockLinkFTP::rgFailureModes);
-
     static constexpr const char* sizeFilenamePrefix = "mocklink-size-";
 
     /// Base modification time (seconds since UNIX epoch UTC) reported by the kCmdListDirectoryWithTime
@@ -169,6 +157,8 @@ public:
     static constexpr uint32_t kMockModificationTime = 1700000000;
 
 signals:
+    void directoryReplyHeld();
+
     /// You can connect to this signal to be notified when the server receives a Terminate command.
     void terminateCommandReceived();
 
@@ -213,7 +203,9 @@ private:
     MockLink* _mockLink;               ///< MockLink to communicate through
 
     bool _lastReplyValid = false;
-    bool _randomDropsEnabled = false;
+    bool _dropNextBurst = false;
+    bool _holdNextDirectoryReply = false;
+    std::optional<mavlink_message_t> _heldReply;
     int _responseDelayMs = 0;
     int _burstReadDelayMs = 0;                    ///< Per-burst delay to simulate a slow link
     ErrorMode_t _errMode = errModeNone;           ///< Currently set error mode, as specified by setErrorMode
@@ -229,8 +221,8 @@ private:
     int _stallBurstAfterPackets = 0;
     uint32_t _dropBurstPacketOffset = 0;
     bool _dropBurstPacketPending = false;
-    uint32_t _reorderBurstPacketOffset = 0;
-    bool _reorderBurstPacketPending = false;
+    std::optional<uint32_t> _lateBurstPacketOffset;
+    bool _duplicateBurstPacket = false;
     int _openFileROCount = 0;
     int _readFileCount = 0;
     int _lastBurstReadRequestSize = -1;

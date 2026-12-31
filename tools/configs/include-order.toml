@@ -31,9 +31,6 @@ folders = [
 # Includes of higher folders from before the check, by file and relative to src/. Remove them as the code moves; do not
 # add any.
 [exceptions]
-"FactSystem/Fact.cc" = ["API/QGCCorePlugin.h", "Settings/SettingsManager.h"]
-"FactSystem/FactMetaData.cc" = ["Settings/SettingsManager.h", "Settings/UnitsSettings.h"]
-"FactSystem/SettingsFact.cc" = ["API/QGCCorePlugin.h", "Settings/SettingsManager.h"]
 "Settings/APMMavlinkStreamRateSettings.cc" = ["Vehicle/MultiVehicleManager.h", "Vehicle/Vehicle.h"]
 "Settings/AppSettings.cc" = [
     "Comms/LinkManager.h",
@@ -73,8 +70,7 @@ folders = [
 ]
 "API/QGCCorePlugin.h" = ["QmlControls/QGCPalette.h"]
 "MapTiles/QGCCachedTileSet.cpp" = ["Terrain/TerrainDataMonitor.h"]
-"Comms/LinkInterface.cc" = ["Vehicle/MAVLinkSigningKeys.h"]
-"Comms/LinkManager.cc" = ["Vehicle/MultiVehicleManager.h"]
+"Comms/LinkManager.cc" = ["Vehicle/MAVLinkSigningKeys.h", "Vehicle/MultiVehicleManager.h"]
 "Comms/LogReplayLink.cc" = ["Vehicle/MultiVehicleManager.h"]
 "Comms/MAVLinkProtocol.cc" = ["Vehicle/MultiVehicleManager.h"]
 "Comms/MockLink/MockLink.cc" = ["FirmwarePlugin/FirmwarePlugin.h"]

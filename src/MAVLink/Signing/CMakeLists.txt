@@ -1,15 +1,24 @@
 target_sources(
-    QGCCore
+    QGCMAVLink
     PRIVATE
         MAVLinkSigning.cc
-        MAVLinkSigning.h
         SigningChannel.cc
-        SigningChannel.h
         SigningController.cc
-        SigningController.h
-        SigningFailure.h
-        SigningKeyStore.h
-        SigningStatus.h
+    PUBLIC
+        FILE_SET signing
+        TYPE HEADERS
+        FILES
+            MAVLinkSigning.h
+            SigningChannel.h
+            SigningController.h
+            SigningFailure.h
+            SigningKeyStore.h
+            SigningStatus.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(
+    QGCMAVLink
+    PUBLIC
+        QGCConcurrency
+        QGCDiagnostics
+    PRIVATE QGCSecureMemory
+)

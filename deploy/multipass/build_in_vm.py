@@ -10,6 +10,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from common.build_presets import LINUX_PRESETS, LOCAL_PRESETS
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -22,7 +25,7 @@ def main(argv: list[str] | None = None) -> int:
     build_type = os.environ.get("BUILD_TYPE", "Release")
     qt_out = Path(os.environ.get("QT_OUT", Path.home() / "Qt")).resolve()
     try:
-        if build_type not in ("Release", "Debug", "RelWithDebInfo", "MinSizeRel"):
+        if build_type not in LOCAL_PRESETS:
             raise ValueError(f"Invalid build type: {build_type}")
         os.chdir(repo)
         os.environ["PATH"] = f"{Path.home() / '.local/bin'}:{os.environ['PATH']}"
@@ -66,23 +69,18 @@ def main(argv: list[str] | None = None) -> int:
         )
         qt_root = qt_out / config["version"] / "gcc_64"
         os.environ["QT_ROOT_DIR"] = str(qt_root)
-        presets = {
-            "Release": "Linux",
-            "Debug": "Linux-debug",
-            "RelWithDebInfo": "Linux-relwithdebinfo",
-        }
-        preset = ["--preset", presets[build_type]] if build_type in presets else []
+        preset = LINUX_PRESETS.get(build_type)
+        selection = (
+            ["--preset", preset] if preset else ["-G", "Ninja", f"-DCMAKE_BUILD_TYPE={build_type}"]
+        )
         subprocess.run(
             [
                 str(qt_root / "bin/qt-cmake"),
-                *preset,
+                *selection,
                 "-S",
                 str(repo),
                 "-B",
                 str(output),
-                "-G",
-                "Ninja",
-                f"-DCMAKE_BUILD_TYPE={build_type}",
                 "-DQGC_BUILD_TESTING=OFF",
                 "-DQGC_STABLE_BUILD=OFF",
                 f"-DCMAKE_PREFIX_PATH={qt_root}",

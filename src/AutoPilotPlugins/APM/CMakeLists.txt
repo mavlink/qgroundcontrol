@@ -3,9 +3,8 @@
 # ArduPilot-specific vehicle configuration and setup
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         APMAirframeComponent.cc
         APMAirframeComponent.h
         APMAirframeComponentController.cc
@@ -68,14 +67,12 @@ target_sources(
         APMAdvancedTuningCopterComponent.h
 )
 
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-
 # ----------------------------------------------------------------------------
 # APM QML Module
 # ----------------------------------------------------------------------------
 qt_add_library(AutoPilotPluginsAPMModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     AutoPilotPluginsAPMModule
     URI QGroundControl.AutoPilotPlugins.APM
     VERSION 1.0

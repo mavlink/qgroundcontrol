@@ -7,20 +7,17 @@
 
 add_subdirectory(Core)
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         GPSManager.cc
         GPSManager.h
         GPSSettingsBindings.cc
         GPSSettingsBindings.h
 )
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(
     QGCCore
-    PRIVATE
-        QGCGPSCore
-        GPSModule
+    PUBLIC QGCGPSCore
+    PRIVATE GPSModule
 )
 
 add_subdirectory(Corrections)

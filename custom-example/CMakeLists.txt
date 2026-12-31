@@ -174,7 +174,6 @@ set(QML_IMPORT_PATH
 # ============================================================================
 
 qt_add_library(CustomModule STATIC)
-qgc_configure_target(CustomModule)
 
 set_source_files_properties(
     ${CMAKE_CURRENT_SOURCE_DIR}/res/Custom/Widgets/CustomArtificialHorizon.qml
@@ -213,7 +212,6 @@ qt_add_qml_module(
 # ============================================================================
 
 qt_add_library(CustomPlanModule STATIC)
-qgc_configure_target(CustomPlanModule)
 
 qgc_set_qt_resource_alias(${CMAKE_CURRENT_SOURCE_DIR}/src/PlanView/PerimeterScanGeoMapVisual.qml ${CMAKE_CURRENT_SOURCE_DIR}/src/PlanView/PerimeterScanEditor.qml)
 

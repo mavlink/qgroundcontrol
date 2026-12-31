@@ -7,9 +7,8 @@ if(NOT QGC_DISABLE_PX4_PLUGIN_FACTORY)
     )
 endif()
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         px4_custom_mode.h
         PX4FirmwarePlugin.cc
         PX4FirmwarePlugin.h
@@ -35,11 +34,9 @@ qt_add_resources(
         V1.4.OfflineEditing.params
 )
 
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-
 qt_add_library(PX4FirmwareModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     PX4FirmwareModule
     URI QGroundControl.FirmwarePlugin.PX4
     VERSION 1.0

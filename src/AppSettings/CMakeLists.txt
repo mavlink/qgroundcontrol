@@ -58,7 +58,7 @@ qt_add_library(AppSettingsModule STATIC)
 # Ensure generated files exist before the module is built
 add_dependencies(AppSettingsModule GenerateSettingsQml)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     AppSettingsModule
     URI QGroundControl.AppSettings
     VERSION 1.0
@@ -96,6 +96,13 @@ qt_add_qml_module(
     NO_PLUGIN
 )
 
+# Xcode needs each independent consumer to reach the single rule that generates the pages.
+foreach(_consumer IN ITEMS copy_qml qmllint qmllint_json qmllint_module)
+    if(TARGET AppSettingsModule_${_consumer})
+        add_dependencies(AppSettingsModule_${_consumer} GenerateSettingsQml)
+    endif()
+endforeach()
+
 qt_add_resources(
     QGCCore appsettings_resources
     PREFIX "/res"
@@ -103,3 +110,5 @@ qt_add_resources(
     FILES
         "${CMAKE_SOURCE_DIR}/resources/pencil.svg"
 )
+
+qgc_configure_local_targets()

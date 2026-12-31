@@ -133,7 +133,7 @@ private:
     unsigned _requestInformationRetries = 3;
     unsigned _requestStatusRetries = 6;
     unsigned _requestAttitudeRetries = 3;
-    qint64 _lastStatusRequestMs = 0;
+    qint64 _lastStatusRequestMs = -1;
     bool _receivedGimbalManagerInformation = false;
     bool _receivedGimbalManagerStatus = false;
     bool _receivedGimbalDeviceAttitudeStatus = false;

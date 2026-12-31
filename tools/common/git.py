@@ -176,13 +176,29 @@ def pull_request_changes(
         base = diff_base(*refs, cwd=cwd)
         if base is None:
             return None
-        names = run_git(
-            "diff", "--name-only", "--no-renames", base, cwd=cwd, check=True
-        ).stdout.splitlines()
-        return {
-            name: changed_ranges(name, base, cwd=cwd)
-            for name in sorted(set(files).intersection(names))
-        }
+        # Detect moves before filtering to files with diagnostics. A path-limited diff
+        # loses the old name and reports every line at the new location as added.
+        changes = run_git(
+            "diff",
+            "--name-status",
+            "-z",
+            "--find-renames",
+            "--diff-filter=AMRT",
+            base,
+            cwd=cwd,
+            check=True,
+        ).stdout
+        fields = iter(changes.split("\0"))
+        ranges = {}
+        while status := next(fields, ""):
+            name = next(fields)
+            before = base
+            if status.startswith("R"):
+                before = f"{base}:{name}"
+                name = next(fields)
+            if name in files:
+                ranges[name] = [] if status == "R100" else changed_ranges(name, before, cwd=cwd)
+        return ranges
     except subprocess.CalledProcessError as exc:
         print(f"Cannot diff {refs[0]}..{refs[1]}; changed lines are not reported: {exc}")
         return None

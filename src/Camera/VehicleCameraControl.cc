@@ -37,8 +37,6 @@
 QGC_LOGGING_CATEGORY(VehicleCameraControlLog, "Camera.VehicleCameraControl")
 QGC_LOGGING_CATEGORY(VehicleCameraControlVerboseLog, "Camera.VehicleCameraControl.Verbose")
 
-VehicleCameraControl::Timings VehicleCameraControl::timings;
-
 QGCCameraOptionExclusion::QGCCameraOptionExclusion(QObject* parent, QString param_, QString value_, QStringList exclusions_)
     : QObject(parent)
     , param(param_)
@@ -210,24 +208,6 @@ VehicleCameraControl::VehicleCameraControl(const mavlink_camera_information_t* i
     _videoRecordTimeUpdateTimer.setInterval(333);
     connect(&_videoRecordTimeUpdateTimer, &QTimer::timeout, this, &VehicleCameraControl::_recTimerHandler);
 
-    // Cameras are not required to broadcast CAMERA_SETTINGS when zoom/focus changes,
-    // so re-request it after an accepted zoom/focus command to keep zoom level and
-    // FOV current. The delay also coalesces bursts of zoom/focus commands into a
-    // single request.
-    _cameraSettingsRefreshTimer.setSingleShot(true);
-    _cameraSettingsRefreshTimer.setInterval(timings.settingsRefresh);
-    connect(&_cameraSettingsRefreshTimer, &QTimer::timeout, this, [this]() {
-        _cameraSettingsRetries = 0;  // Start a fresh request/retry cycle
-        _requestCameraSettings();
-    });
-
-    // A continuous zoom is a single command, so the refresh after its ack would show only the level it started from
-    _continuousZoomRefreshTimer.setInterval(timings.continuousZoomRefresh);
-    connect(&_continuousZoomRefreshTimer, &QTimer::timeout, this, [this]() {
-        _cameraSettingsRetries = 0;
-        _requestCameraSettings();
-    });
-
     //-- Tracking capabilities
     _hasTrackingRectCapability = _mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_HAS_TRACKING_RECTANGLE;
     _hasTrackingPointCapability = _mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_HAS_TRACKING_POINT;
@@ -259,7 +239,8 @@ VehicleCameraControl::~VehicleCameraControl()
     _streamInfoTimer.stop();
     _streamStatusTimer.stop();
     _cameraSettingsTimer.stop();
-    _cameraSettingsRefreshTimer.stop();
+    _settingsRefresh.cancel();
+    _zoomRefresh.cancel();
     _storageInfoTimer.stop();
 
     delete _netManager;
@@ -692,19 +673,31 @@ void VehicleCameraControl::stepZoom(int direction)
     }
 }
 
+void VehicleCameraControl::setScheduler(RuntimeScheduler& scheduler)
+{
+    _settingsRefresh.setScheduler(scheduler);
+    _zoomRefresh.setScheduler(scheduler);
+}
+
+void VehicleCameraControl::_refreshCameraSettings()
+{
+    _cameraSettingsRetries = 0;
+    _requestCameraSettings();
+}
+
 void VehicleCameraControl::startZoom(int direction)
 {
     qCDebug(VehicleCameraControlLog) << "Camera start zoom" << direction;
     if (_vehicle && hasZoom()) {
         _sendZoomCommand(ZOOM_TYPE_CONTINUOUS, direction);  // Direction (-1 wide, 1 tele)
-        _continuousZoomRefreshTimer.start();
+        _zoomRefresh.scheduleRepeating(kContinuousZoomRefresh, [this]() { _refreshCameraSettings(); });
     }
 }
 
 void VehicleCameraControl::stopZoom()
 {
     qCDebug(VehicleCameraControlLog) << "Camera stop zoom";
-    _continuousZoomRefreshTimer.stop();
+    _zoomRefresh.cancel();
     if (_vehicle && hasZoom()) {
         _sendZoomCommand(ZOOM_TYPE_CONTINUOUS, 0);
     }
@@ -848,7 +841,8 @@ void VehicleCameraControl::_mavCommandResult(quint32 vehicleId, int component, i
             break;
         case MAV_CMD_SET_CAMERA_ZOOM:
         case MAV_CMD_SET_CAMERA_FOCUS:
-            _cameraSettingsRefreshTimer.start();
+            // Cameras need not broadcast changed settings. Coalesce a burst into one request.
+            _settingsRefresh.schedule(kSettingsRefresh, [this]() { _refreshCameraSettings(); });
             break;
         }
     } else {

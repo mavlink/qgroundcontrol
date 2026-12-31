@@ -1,7 +1,6 @@
 #pragma once
 
 #include <functional>
-#include <limits>
 #include <memory>
 
 #include <QtCore/QDeadlineTimer>
@@ -12,6 +11,7 @@
 
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
+#include "MAVLinkChannelPool.h"
 #include "QGCMutex.h"
 
 class AutoConnectSettings;
@@ -105,8 +105,8 @@ public:
 
     /// Allocates a mavlink channel for use
     ///     @return Mavlink channel index, invalidMavlinkChannel() for no channels available
-    uint8_t allocateMavlinkChannel();
-    void freeMavlinkChannel(uint8_t channel);
+    uint8_t allocateMavlinkChannel() { return _channels.allocate(); }
+    void freeMavlinkChannel(uint8_t channel) { _channels.release(channel); }
 
     /// If you are going to hold a reference to a LinkInterface* in your object you must reference count it
     /// by using this method to get access to the shared pointer.
@@ -123,7 +123,7 @@ public:
 
     static bool isLinkUSBDirect(const LinkInterface* link);
 
-    static constexpr uint8_t invalidMavlinkChannel() { return std::numeric_limits<uint8_t>::max(); }
+    static constexpr uint8_t invalidMavlinkChannel() { return MAVLinkChannelPool::InvalidChannel; }
 
 signals:
     void mavlinkSupportForwardingEnabledChanged();
@@ -155,7 +155,7 @@ private:
     bool _configurationsLoaded = false;   ///< true: Link configurations have been loaded
     bool _connectionsSuspended = false;   ///< true: all new connections should not be allowed
     bool _mavlinkSupportForwardingEnabled = false;
-    uint32_t _mavlinkChannelsUsedBitMask = 1;
+    MAVLinkChannelPool& _channels;
     QString _connectionsSuspendedReason;  ///< User visible reason for suspension
 
     QGCMutex _linksMutex;                 ///< Protects _rgLinks access from multiple threads

@@ -28,3 +28,7 @@ target_sources(
             ObjectListModelBase.h
             QmlObjectListModel.h
 )
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

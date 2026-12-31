@@ -8,7 +8,7 @@
 #include <QtTest/QTest>
 
 #include "Fact.h"
-#include "QtMultimediaVideoReceiver.h"
+#include "QtMultimedia/QtMultimediaVideoReceiver.h"
 #include "SettingsManager.h"
 #include "UVCDevices.h"
 #include "VideoManager.h"

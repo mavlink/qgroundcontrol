@@ -28,9 +28,7 @@ std::string buildSupportedDmaDrmCaps(std::span<const GstVideoFormat> formats, Qt
 /// it can't import, and in builds without the DMABuf import under Vulkan.
 std::string buildVulkanDmaDrmCaps(std::span<const GstVideoFormat> formats, QtPixelFormatOf pixelFormatOf);
 
-#ifdef QGC_UNITTEST_BUILD
 /// True when @p modifier carries no compression or auxiliary plane, so its planes can be imported one by one.
-bool dmaDrmModifierImportableForTest(guint64 modifier) noexcept;
-#endif
+bool dmaDrmModifierImportable(guint64 modifier) noexcept;
 
 }  // namespace GstHw

@@ -18,8 +18,7 @@ private slots:
     void _requestListSharedIndexAcrossComponents();
     void _paramWriteNoAckRetry();
     void _paramWriteNoAckPermanent();
-    void _paramWriteUInt8();
-    void _paramWriteUInt16();
+    UT_PARAMETERIZED_TEST(_paramWriteRoundTrip);
     void _paramReadFirstAttemptNoResponseRetry_data();
     void _paramReadFirstAttemptNoResponseRetry();
     void _paramReadNoResponse();

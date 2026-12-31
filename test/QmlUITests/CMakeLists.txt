@@ -3,7 +3,7 @@
 # ============================================================================
 
 target_sources(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         Items/CameraPanelItems.h
         Items/FlyViewItems.cc
@@ -12,6 +12,7 @@ target_sources(
         Items/PlanViewItems.h
         Items/PX4SensorsItems.cc
         Items/PX4SensorsItems.h
+        FlightMapViewFixture.h
         QmlUITestBase.cc
         QmlUITestBase.h
         VehicleConfigUITestBase.cc
@@ -30,12 +31,12 @@ target_sources(
 set_source_files_properties(
     FlyViewOccluderUITest.cc
     TARGET_DIRECTORY
-    QGCUnitTests
+    ${_qgc_test_target}
     PROPERTIES
         SKIP_UNITY_BUILD_INCLUSION ON
 )
 
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # They keep a CPU busy
 set(QGC_TEST_PROCESSORS 2)

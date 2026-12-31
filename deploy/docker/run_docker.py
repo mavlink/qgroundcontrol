@@ -12,8 +12,9 @@ import sys
 from pathlib import Path
 
 from _variants import load_variants
+from common.build_presets import LOCAL_PRESETS
 
-BUILD_TYPES = ("Release", "Debug", "RelWithDebInfo", "MinSizeRel")
+BUILD_TYPES = tuple(LOCAL_PRESETS)
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEV_IMAGE = "ghcr.io/mavlink/qgc-dev:latest"
 

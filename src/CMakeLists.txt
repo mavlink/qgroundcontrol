@@ -13,7 +13,7 @@ set_source_files_properties(
         QT_RESOURCE_ALIAS MainWindow.qml
 )
 
-qt_add_qml_module(
+qgc_add_qml_module(
     QGroundControlModule
     URI QGroundControl
     VERSION 1.0
@@ -79,16 +79,14 @@ add_subdirectory(MapTiles)
 # ============================================================================
 
 target_sources(
-    QGCCore
+    QGCAppStartup
     PRIVATE
-        pch.h
         QGCApplication.cc
         QGCApplication.h
         QGCVersionCheck.cc
         QGCVersionCheck.h
 )
 
-# The application is only main() on top of QGCCore.
 target_sources(
     ${CMAKE_PROJECT_NAME}
     PRIVATE
@@ -101,7 +99,7 @@ qgc_link_core(${CMAKE_PROJECT_NAME})
 # ----------------------------------------------------------------------------
 target_include_directories(
     QGCCore
-    PRIVATE
+    PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_BINARY_DIR}
 )
@@ -132,17 +130,18 @@ target_link_libraries(
         Qt6::Quick
         Qt6::Quick3D
         Qt6::QuickControls2
-        Qt6::QuickDialogs2Private
-        Qt6::QuickDialogs2UtilsPrivate
-        Qt6::QuickTemplates2Private
         Qt6::QuickVectorImage
         # Qt6 Positioning
         Qt6::Positioning
         Qt6::Sql
         # Qt6 Multimedia
         Qt6::Multimedia
-        Qt6::MultimediaQuickPrivate
     PRIVATE
+        # QGCFileDialogController uses QQuickAbstractDialog, whose popup needs Qt Quick's private headers.
+        Qt6::QuickPrivate
+        Qt6::QuickDialogs2Private
+        Qt6::QuickDialogs2UtilsPrivate
+        Qt6::QuickTemplates2Private
         # QGC Modules
         AnalyzeViewModule
         AppSettingsModule
@@ -171,18 +170,18 @@ target_link_libraries(QGCCore PRIVATE AutoPilotPluginsPX4Module)
 # ============================================================================
 
 # Application metadata (version macros provided via generated qgc_version.h)
-target_compile_definitions(QGCCore PRIVATE $<$<NOT:$<BOOL:${QGC_STABLE_BUILD}>>:QGC_DAILY_BUILD>)
+target_compile_definitions(QGCCore PUBLIC $<$<NOT:$<BOOL:${QGC_STABLE_BUILD}>>:QGC_DAILY_BUILD>)
 
 target_compile_definitions(
     QGCCore
-    PRIVATE
+    PUBLIC
         QT_DISABLE_DEPRECATED_UP_TO=${QGC_QT_DISABLE_DEPRECATED_UP_TO}
         QT_ENABLE_STRICT_MODE_UP_TO=${QGC_QT_ENABLE_STRICT_MODE_UP_TO}
 )
 
 target_compile_definitions(
     QGCCore
-    PRIVATE
+    PUBLIC
         $<$<CONFIG:Release>:QT_MESSAGELOGCONTEXT>
         $<$<AND:$<NOT:$<CONFIG:Release>>,$<BOOL:${QGC_DEBUG_QML}>>:QT_QML_DEBUG>
 )
@@ -233,12 +232,14 @@ if(QGC_CUSTOM_BUILD)
     endif()
 
     if(CUSTOM_INCLUDE_DIRECTORIES)
-        target_include_directories(QGCCore PRIVATE ${CUSTOM_INCLUDE_DIRECTORIES})
+        target_include_directories(QGCCore PUBLIC ${CUSTOM_INCLUDE_DIRECTORIES})
     endif()
 
     if(CUSTOM_DEFINITIONS)
-        target_compile_definitions(QGCCore PRIVATE ${CUSTOM_DEFINITIONS})
+        target_compile_definitions(QGCCore PUBLIC ${CUSTOM_DEFINITIONS})
     endif()
 
     message(STATUS "QGC: Custom build configuration applied")
 endif()
+
+qgc_configure_local_targets()

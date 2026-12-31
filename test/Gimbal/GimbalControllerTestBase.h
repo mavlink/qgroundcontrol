@@ -17,9 +17,8 @@ protected slots:
     void init() override;
 
 protected:
-    /// Window for proving that no command reaches the gimbal. A sent command arrives within a few event-loop turns,
-    /// and the window spans several unit-test rate resend periods.
-    static int noCommandWindowMs() { return static_cast<int>(5 * GimbalController::timings.rateResend.count()); }
+    /// A sent command arrives within a few event-loop turns.
+    static constexpr int noCommandWindowMs() { return 250; }
 
     GimbalController* gimbalController() const;
     Gimbal* activeGimbal() const;

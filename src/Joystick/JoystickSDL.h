@@ -21,9 +21,7 @@ class JoystickSDL : public Joystick
 {
     Q_OBJECT
 
-#ifdef QGC_UNITTEST_BUILD
     friend class JoystickTest;
-#endif
     friend class MockJoystick;
 
 public:

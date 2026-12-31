@@ -22,10 +22,6 @@ FTPManager::FTPManager(Vehicle* vehicle)
     : QObject(vehicle)
     , _vehicle(vehicle)
 {
-    _ackOrNakTimeoutTimer.setSingleShot(true);
-    _ackOrNakTimeoutTimer.setInterval(ackTimeout);
-    connect(&_ackOrNakTimeoutTimer, &QTimer::timeout, this, &FTPManager::_ackOrNakTimeout);
-
     // Make sure we don't have bad structure packing
     static_assert(sizeof(MavlinkFTP::RequestHeader) == 12, "MavlinkFTP::RequestHeader must be 12 bytes");
 
@@ -266,7 +262,7 @@ void FTPManager::cancelUpload()
     }
 
     _uploadState.cancelled = true;
-    _ackOrNakTimeoutTimer.stop();
+    _ackDeadline.cancel();
     _rgStateMachine.clear();
 
     if (_uploadState.sessionId != 0) {
@@ -302,7 +298,7 @@ void FTPManager::_downloadComplete(const QString& errorMsg)
     QString downloadFilePath = _downloadState.toDir.absoluteFilePath(_downloadState.fileName);
     QString error = errorMsg;
 
-    _ackOrNakTimeoutTimer.stop();
+    _ackDeadline.cancel();
     _rgStateMachine.clear();
     _currentStateMachineIndex = -1;
     if (_downloadState.file.isOpen()) {
@@ -328,7 +324,7 @@ void FTPManager::_listDirectoryComplete(const QString& errorMsg)
 {
     qCDebug(FTPManagerLog) << QString("_listDirectoryComplete: errorMsg(%1)").arg(errorMsg);
 
-    _ackOrNakTimeoutTimer.stop();
+    _ackDeadline.cancel();
     _rgStateMachine.clear();
     _currentStateMachineIndex = -1;
 
@@ -367,7 +363,7 @@ void FTPManager::_deleteFileAckOrNak(const MavlinkFTP::Request* ackOrNak)
         return;
     }
 
-    _ackOrNakTimeoutTimer.stop();
+    _ackDeadline.cancel();
 
     if (ackOrNak->hdr.opcode == MavlinkFTP::kRspAck) {
         _advanceStateMachine();
@@ -394,7 +390,7 @@ void FTPManager::_deleteComplete(const QString& errorMsg)
 
     const QString deletedPath = _deleteState.fullPathOnVehicle;
 
-    _ackOrNakTimeoutTimer.stop();
+    _ackDeadline.cancel();
     _rgStateMachine.clear();
     _currentStateMachineIndex = -1;
 
@@ -428,7 +424,7 @@ void FTPManager::_createFileAckOrNak(const MavlinkFTP::Request* ackOrNak)
         return;
     }
 
-    _ackOrNakTimeoutTimer.stop();
+    _ackDeadline.cancel();
 
     if (ackOrNak->hdr.opcode == MavlinkFTP::kRspAck) {
         qCDebug(FTPManagerLog) << "_createFileAckOrNak: Ack - sessionId" << ackOrNak->hdr.session;
@@ -515,7 +511,7 @@ void FTPManager::_writeFileAckOrNak(const MavlinkFTP::Request* ackOrNak)
         return;
     }
 
-    _ackOrNakTimeoutTimer.stop();
+    _ackDeadline.cancel();
 
     if (ackOrNak->hdr.opcode == MavlinkFTP::kRspAck) {
         if (ackOrNak->hdr.seqNumber < _expectedIncomingSeqNumber) {
@@ -584,7 +580,7 @@ void FTPManager::_terminateUploadSessionAckOrNak(const MavlinkFTP::Request* ackO
         return;
     }
 
-    _ackOrNakTimeoutTimer.stop();
+    _ackDeadline.cancel();
 
     if (ackOrNak->hdr.opcode == MavlinkFTP::kRspAck) {
         qCDebug(FTPManagerLog) << "_terminateUploadSessionAckOrNak: Ack";
@@ -618,7 +614,7 @@ void FTPManager::_uploadComplete(const QString& errorMsg)
 
     QString remotePath = _uploadState.fullPathOnVehicle;
 
-    _ackOrNakTimeoutTimer.stop();
+    _ackDeadline.cancel();
     _rgStateMachine.clear();
     _currentStateMachineIndex = -1;
 
@@ -689,6 +685,11 @@ void FTPManager::_advanceStateMachine(void)
     (this->*_rgStateMachine[_currentStateMachineIndex].beginFn)();
 }
 
+void FTPManager::_startAckTimeout()
+{
+    _ackDeadline.schedule(kAckTimeout, [this]() { _ackOrNakTimeout(); });
+}
+
 void FTPManager::_ackOrNakTimeout(void)
 {
     (this->*_rgStateMachine[_currentStateMachineIndex].timeoutFn)();
@@ -748,7 +749,7 @@ void FTPManager::_openFileROAckOrNak(const MavlinkFTP::Request* ackOrNak)
         return;
     }
 
-    _ackOrNakTimeoutTimer.stop();
+    _ackDeadline.cancel();
 
     if (ackOrNak->hdr.opcode == MavlinkFTP::kRspAck) {
         qCDebug(FTPManagerLog) << "_openFileROAckOrNak: Ack  - sessionId:openFileLength" << ackOrNak->hdr.session << ackOrNak->openFileLength;
@@ -844,7 +845,7 @@ void FTPManager::_burstReadFileAckOrNak(const MavlinkFTP::Request* ackOrNak)
         return;
     }
 
-    _ackOrNakTimeoutTimer.stop();
+    _ackDeadline.cancel();
 
     if (ackOrNak->hdr.opcode == MavlinkFTP::kRspAck) {
         qCDebug(FTPManagerLog)
@@ -864,7 +865,7 @@ void FTPManager::_burstReadFileAckOrNak(const MavlinkFTP::Request* ackOrNak)
             } else {
                 qCDebug(FTPManagerLog) << "_burstReadFileAckOrNak: duplicate packet at offset" << ackOrNak->hdr.offset;
             }
-            _ackOrNakTimeoutTimer.start();
+            _startAckTimeout();
             if (_downloadState.fileSize != 0) {
                 emit commandProgress((float) (_downloadState.bytesWritten) / (float) _downloadState.fileSize);
             }
@@ -900,7 +901,7 @@ void FTPManager::_burstReadFileAckOrNak(const MavlinkFTP::Request* ackOrNak)
         } else {
             // Still within a burst, next ack should come automatically
             _expectedIncomingSeqNumber = ackOrNak->hdr.seqNumber + 1;
-            _ackOrNakTimeoutTimer.start();
+            _startAckTimeout();
         }
 
         // Emit progress last, as cancel could be called in there
@@ -1025,7 +1026,7 @@ void FTPManager::_listDirectoryAckOrNak(const MavlinkFTP::Request* ackOrNak)
         return;
     }
 
-    _ackOrNakTimeoutTimer.stop();
+    _ackDeadline.cancel();
 
     if (ackOrNak->hdr.opcode == MavlinkFTP::kRspAck) {
         if (ackOrNak->hdr.seqNumber < _expectedIncomingSeqNumber) {
@@ -1059,7 +1060,7 @@ void FTPManager::_listDirectoryAckOrNak(const MavlinkFTP::Request* ackOrNak)
             if (ackOrNak->hdr.seqNumber != _expectedIncomingSeqNumber) {
                 qCDebug(FTPManagerLog) << "_listDirectoryAckOrNak: Disregarding Nak due to incorrect sequence actual:expected" << ackOrNak->hdr.seqNumber
                                        << _expectedIncomingSeqNumber;
-                _ackOrNakTimeoutTimer.start();
+                _startAckTimeout();
                 return;
             } else {
                 qCDebug(FTPManagerLog) << "_listDirectoryAckOrNak EOF";
@@ -1160,7 +1161,7 @@ void FTPManager::_fillMissingBlocksAckOrNak(const MavlinkFTP::Request* ackOrNak)
         return;
     }
 
-    _ackOrNakTimeoutTimer.stop();
+    _ackDeadline.cancel();
 
     if (ackOrNak->hdr.opcode == MavlinkFTP::kRspAck) {
         qCDebug(FTPManagerLog) << "_fillMissingBlocksAckOrNak: Ack offset:size" << ackOrNak->hdr.offset << ackOrNak->hdr.size;
@@ -1255,7 +1256,7 @@ void FTPManager::_resetSessionsAckOrNak(const MavlinkFTP::Request* ackOrNak)
         return;
     }
 
-    _ackOrNakTimeoutTimer.stop();
+    _ackDeadline.cancel();
 
     if (ackOrNak->hdr.opcode == MavlinkFTP::kRspAck) {
         qCDebug(FTPManagerLog) << "_resetSessionsAckOrNak: Ack";
@@ -1298,7 +1299,7 @@ void FTPManager::_clearStaleSessionsAckOrNak(const MavlinkFTP::Request* ackOrNak
         return;
     }
 
-    _ackOrNakTimeoutTimer.stop();
+    _ackDeadline.cancel();
     if (ackOrNak->hdr.opcode == MavlinkFTP::kRspNak) {
         qCDebug(FTPManagerLog) << "_clearStaleSessionsAckOrNak: Nak -" << _errorMsgFromNak(ackOrNak) << "- continuing anyway";
     }
@@ -1339,7 +1340,7 @@ void FTPManager::_sendResetSessionsNoAck(void)
 
 void FTPManager::_sendRequestExpectAck(MavlinkFTP::Request* request)
 {
-    _ackOrNakTimeoutTimer.start();
+    _startAckTimeout();
 
     SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
     if (sharedLink) {

@@ -215,4 +215,8 @@ target_precompile_headers(
         <QtCore/QJsonDocument>
 )
 
-target_link_libraries(QGCCore PRIVATE QGCParsing)
+target_link_libraries(QGCCore PUBLIC QGCParsing)
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

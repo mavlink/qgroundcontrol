@@ -142,7 +142,11 @@ function(qgc_config_caching)
             if(EXISTS "${_ccache_conf}")
                 _qgc_script_env_default(_script CCACHE_CONFIGPATH "${_ccache_conf}")
             endif()
-            _qgc_script_env_default(_script CCACHE_DIR "${CMAKE_SOURCE_DIR}/.cache/ccache")
+            set(_ccache_dir "${QGC_CCACHE_DIR}")
+            if(NOT _ccache_dir)
+                set(_ccache_dir "${CMAKE_SOURCE_DIR}/.cache/ccache")
+            endif()
+            _qgc_script_env_default(_script CCACHE_DIR "${_ccache_dir}")
             _qgc_script_env_default(_script CCACHE_BASEDIR "${CMAKE_SOURCE_DIR}")
             if(NOT CMAKE_HOST_WIN32)
                 # Delete a header compile's output (the PCH) before regenerating it: ccache otherwise hashes the
@@ -466,7 +470,10 @@ endfunction()
 # Must be called after find_package(Qt6) and qgc_config_moccache, and before the first QML module.
 # ----------------------------------------------------------------------------
 function(qgc_config_qmlcachegen_launcher)
+    # Custom builds keep AUTOGEN_ORIGIN_DEPENDS. Waiting for all modules here would make
+    # the core's moc wait for its linked libraries to compile QML using that same moc output.
     if(QT_QML_NO_CACHEGEN
+       OR QGC_CUSTOM_BUILD
        OR NOT TARGET Qt6::qmlcachegen
        OR NOT CMAKE_GENERATOR MATCHES "Ninja"
     )
@@ -495,6 +502,46 @@ function(qgc_config_qmlcachegen_launcher)
     endforeach()
     set_property(GLOBAL PROPERTY QGC_QMLCACHEGEN_TEMPLATE "${_template}")
     set_property(GLOBAL PROPERTY QGC_QMLCACHEGEN_LAUNCHER "${_launcher}")
+endfunction()
+
+# Qt defines the custom commands in the module's directory. CMake can only append dependencies there.
+macro(QGC_ADD_QML_MODULE target)
+    qt_add_qml_module(${target} ${ARGN})
+    _qgc_track_qml_imports(${target})
+endmacro()
+
+# Use Qt's output paths only when the active kit exposes them.
+function(_qgc_track_qml_imports target)
+    get_property(_launcher GLOBAL PROPERTY QGC_QMLCACHEGEN_LAUNCHER)
+    get_property(_cache GLOBAL PROPERTY QGC_MOCCACHE_EXECUTABLE)
+    if(NOT _launcher
+       OR NOT _cache
+       OR NOT COMMAND _qt_internal_qml_get_cachegen_compiled_file
+    )
+        return()
+    endif()
+
+    get_property(
+        _inputs
+        TARGET ${target}
+        PROPERTY QT_QML_MODULE_QML_FILES
+    )
+    get_target_property(_sources ${target} SOURCES)
+    foreach(_input IN LISTS _inputs)
+        _qt_internal_qml_get_cachegen_compiled_file(TARGET "${target}" SOURCE_QML_FILE_PATH "${_input}" OUT_VAR_GENERATED_CPP_FILE_PATH _cpp)
+        if(_cpp IN_LIST _sources)
+            set(_stamp "${_cpp}.imports")
+            # APPEND adds a dependency to Qt's existing command.
+            # cmake-lint: disable=C0113,E1125
+            add_custom_command(
+                OUTPUT "${_cpp}"
+                APPEND
+                DEPENDS "${_stamp}"
+            )
+            set_property(GLOBAL APPEND PROPERTY QGC_QML_IMPORT_STAMPS "${_stamp}")
+            set_property(GLOBAL APPEND_STRING PROPERTY QGC_QML_IMPORT_INPUTS "${_stamp}\t${_input}\n")
+        endif()
+    endforeach()
 endfunction()
 
 # Sets out_var to the files that qmlcachegen reads from the QML modules in the whole build.
@@ -532,7 +579,7 @@ function(_qgc_get_qml_module_files out_var)
     )
 endfunction()
 
-# Qt tracks a file's own module. Updating the launcher also makes Ninja revisit files in importing modules.
+# Index the complete module tree before compiling QML. Without per-file dependencies, refresh the launcher for every importer.
 function(qgc_order_qmlcachegen)
     get_property(_template GLOBAL PROPERTY QGC_QMLCACHEGEN_TEMPLATE)
     get_property(_launcher GLOBAL PROPERTY QGC_QMLCACHEGEN_LAUNCHER)
@@ -543,9 +590,17 @@ function(qgc_order_qmlcachegen)
     get_property(_moccache_launcher GLOBAL PROPERTY QGC_MOCCACHE_EXECUTABLE)
     if(_moccache_launcher)
         set(_index "${CMAKE_BINARY_DIR}/qmlcachegen-index")
-        # The indexer updates the launcher only when the indexed inputs change.
-        set(_index_command COMMAND "${QGC_MOCCACHE_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/moccache_launcher.py" --index-qml --launcher "${_launcher}" "${_index}"
-                           "${QT_QML_OUTPUT_DIRECTORY}" "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}" BYPRODUCTS "${_index}" DEPENDS "${CMAKE_SOURCE_DIR}/tools/moccache/qml.py"
+        get_property(_stamps GLOBAL PROPERTY QGC_QML_IMPORT_STAMPS)
+        if(_stamps)
+            get_property(_inputs GLOBAL PROPERTY QGC_QML_IMPORT_INPUTS)
+            set(_manifest "${_index}.inputs")
+            _qgc_write_if_changed("${_manifest}" "${_inputs}")
+            set(_selective --inputs "${_manifest}")
+        endif()
+        set(_index_command
+            COMMAND "${QGC_MOCCACHE_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/moccache_launcher.py" --index-qml --launcher "${_launcher}" ${_selective} "${_index}"
+            "${QT_QML_OUTPUT_DIRECTORY}" "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}" BYPRODUCTS "${_index}" ${_stamps} DEPENDS ${_manifest}
+            "${CMAKE_SOURCE_DIR}/tools/moccache/qml.py"
         )
     else()
         set(_index_command COMMAND "${CMAKE_COMMAND}" -E touch "${_launcher}")

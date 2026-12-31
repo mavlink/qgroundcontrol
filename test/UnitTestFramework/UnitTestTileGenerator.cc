@@ -1,6 +1,7 @@
 #include "UnitTestTileGenerator.h"
 
 #include <array>
+#include <utility>
 
 #include <QtCore/QAtomicInt>
 #include <QtCore/QBuffer>
@@ -22,6 +23,11 @@
 #include "UnitTest.h"
 
 QGC_LOGGING_CATEGORY(UnitTestTileGeneratorLog, "Test.UnitTestTileGenerator")
+
+void QGCCacheWorker::setUnitTestTileGenerator(std::function<QGCCacheTile*(const QString& hash)> generator)
+{
+    _unitTestTileGenerator = std::move(generator);
+}
 
 namespace {
 

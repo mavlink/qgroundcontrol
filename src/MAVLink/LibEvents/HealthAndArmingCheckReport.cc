@@ -156,24 +156,6 @@ void HealthAndArmingCheckReport::_rebuild(const QList<Check>& checks)
     }
 }
 
-#ifdef QGC_UNITTEST_BUILD
-void HealthAndArmingCheckReport::setProblemsForTest(const QStringList& severities)
-{
-    _supported = true;
-    QList<Check> checks;
-    for (const QString& severity : severities) {
-        checks.append(Check{
-            .ackKey = static_cast<quint64>(checks.count()),
-            .message = QStringLiteral("Test problem"),
-            .severity = severity,
-            .inCurrentMode = true,
-        });
-    }
-    _rebuild(checks);
-    emit updated();
-}
-#endif
-
 int HealthAndArmingCheckReport::_countProblems(const QString& severity) const
 {
     int count = 0;

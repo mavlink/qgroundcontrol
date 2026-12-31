@@ -35,6 +35,7 @@ public:
     VideoBackend& operator=(const VideoBackend&) = delete;
 
     static VideoBackend& instance();
+    static bool hasFFmpeg();
 
     /// The persisted gstDebugLevel setting, read before the settings system exists; nullopt when it was never set.
     static std::optional<int> persistedDebugLevel();

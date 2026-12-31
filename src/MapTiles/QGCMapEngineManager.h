@@ -87,11 +87,9 @@ public:
     /// Drops from the list the tile sets that the tile cache deleted for their data version
     void removeDeletedTileSets(const QList<quint64>& setIDs);
 
-#ifdef QGC_UNITTEST_BUILD
     /// Test seam: the network manager handed to tile sets this manager creates (startDownload), so
     /// UI tests download from canned replies instead of the real tile providers
     void setTileSetNetworkManagerForTest(QNetworkAccessManager* networkManager) { _tileSetNetworkManager = networkManager; }
-#endif
 
     ImportAction importAction() const { return _importAction; }
 

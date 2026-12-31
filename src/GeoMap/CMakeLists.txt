@@ -3,9 +3,8 @@
 # Custom 2D/3D map engine
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         BilinearUV.h
         DrapedPolygon.cc
         DrapedPolygon.h
@@ -28,15 +27,13 @@ target_sources(
         TileImageSource.h
 )
 
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-
 # Triangulates the polygons in DrapedPolygon.cc and BuildingTile.cc
 include(Earcut)
 target_link_libraries(QGCCore PRIVATE earcut_hpp::earcut_hpp)
 
 qt_add_library(GeoMapModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     GeoMapModule
     URI QGroundControl.GeoMap
     VERSION 1.0

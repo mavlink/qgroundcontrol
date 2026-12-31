@@ -355,34 +355,7 @@ void SettingsManager::adjustSettingMetaData(const QString& settingsGroup, FactMe
             // Don't apply any part of a bad override.
             qCWarning(SettingsManagerLog) << "Ignoring settings file override which failed validation:" << settingsGroup << metaData.name();
         } else {
-            // Apply Fact metadata overrides
-            for (const QString& metaDataName : factMetaDataJsonObject.keys()) {
-                if (metaDataName == FactMetaData::_defaultValueJsonKey) {
-                    qCDebug(SettingsManagerLog) << "  Setting default to" << overrideMetaData->rawDefaultValue();
-                    metaData.setRawDefaultValue(overrideMetaData->rawDefaultValue());
-                } else if (metaDataName == FactMetaData::_minJsonKey) {
-                    qCDebug(SettingsManagerLog) << "  Setting min to" << overrideMetaData->rawMin();
-                    metaData.setRawMin(overrideMetaData->rawMin());
-                } else if (metaDataName == FactMetaData::_maxJsonKey) {
-                    qCDebug(SettingsManagerLog) << "  Setting max to" << overrideMetaData->rawMax();
-                    metaData.setRawMax(overrideMetaData->rawMax());
-                } else if (metaDataName == FactMetaData::_decimalPlacesJsonKey) {
-                    qCDebug(SettingsManagerLog) << "  Setting decimalPlaces to" << overrideMetaData->decimalPlaces();
-                    metaData.setDecimalPlaces(overrideMetaData->decimalPlaces());
-                } else if (metaDataName == FactMetaData::_enumValuesJsonKey) {
-                    qCDebug(SettingsManagerLog) << "  Setting enumInfo to" << overrideMetaData->enumValues() << overrideMetaData->enumStrings();
-                    metaData.setEnumInfo(overrideMetaData->enumStrings(), overrideMetaData->enumValues());
-                } else if (metaDataName == FactMetaData::_enumBitmaskArrayJsonKey) {
-                    qCDebug(SettingsManagerLog) << "  Setting bitmaskInfo to" << overrideMetaData->bitmaskValues() << overrideMetaData->bitmaskStrings();
-                    metaData.setBitmaskInfo(overrideMetaData->bitmaskStrings(), overrideMetaData->bitmaskValues());
-                } else if (metaDataName == FactMetaData::_longDescriptionJsonKey) {
-                    qCDebug(SettingsManagerLog) << "  Setting longDesc to" << overrideMetaData->longDescription();
-                    metaData.setLongDescription(overrideMetaData->longDescription());
-                } else if (metaDataName == FactMetaData::_shortDescriptionJsonKey) {
-                    qCDebug(SettingsManagerLog) << "  Setting shortDesc to" << overrideMetaData->shortDescription();
-                    metaData.setShortDescription(overrideMetaData->shortDescription());
-                }
-            }
+            metaData.applyOverrides(factMetaDataJsonObject, *overrideMetaData);
 
             // Apply SettingsManager-level overrides last so forceRawValue wins over a default override
             if (settingOverrideJsonObject.contains(kJsonForceRawValueKey)) {

@@ -9,6 +9,11 @@
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QHash>
+#include <QtCore/QIODevice>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+#include <QtCore/QMetaClassInfo>
 #include <QtCore/QMetaMethod>
 #include <QtTest/QTest>
 
@@ -105,9 +110,39 @@ QStringList testFunctionNames(const QMetaObject& metaObject, TestShard shard)
     if (shard.count == 0) {
         return names;
     }
+    if ((shard.index == 0) || (shard.index > shard.count) || (shard.index > names.size())) {
+        return {};
+    }
+
+    // Assign longest first, breaking ties by declaration order and then shard index. Equal weights
+    // reproduce round-robin selection. Every process must use the same estimates, even on a cold run.
+    struct Function
+    {
+        qsizetype index;
+        int durationMs;
+    };
+    QList<Function> functions;
+    for (qsizetype i = 0; i < names.size(); ++i) {
+        const QByteArray key = QByteArrayLiteral("durationMs.") + names.at(i).toLatin1();
+        const int info = metaObject.indexOfClassInfo(key.constData());
+        const int durationMs = (info < 0) ? 1 : QByteArray(metaObject.classInfo(info).value()).toInt();
+        functions.append({i, std::max(1, durationMs)});
+    }
+    std::ranges::stable_sort(functions, std::ranges::greater{}, &Function::durationMs);
+
+    QList<qint64> loads(std::min<qsizetype>(shard.count, names.size()), 0);
+    QList<bool> selected(names.size());
+    for (const Function& function : std::as_const(functions)) {
+        const auto lightest = std::ranges::min_element(loads);
+        *lightest += function.durationMs;
+        selected[function.index] = ((lightest - loads.begin()) + 1 == shard.index);
+    }
+
     QStringList shardNames;
-    for (qsizetype i = shard.index - 1; i < names.size(); i += shard.count) {
-        shardNames.append(names.at(i));
+    for (qsizetype i = 0; i < names.size(); ++i) {
+        if (selected.at(i)) {
+            shardNames.append(names.at(i));
+        }
     }
     return shardNames;
 }
@@ -147,13 +182,16 @@ QString slowestFunctions(QList<UnitTestBase::FunctionTime> times)
     return slowest.join(QStringLiteral(", "));
 }
 
-int run(QStringView testName, const QString& outputFile, TestShard shard, const QStringList& functions)
+int run(QStringView testName, const QString& outputFile, TestShard shard, const QStringList& functions, QIODevice* timings)
 {
     const Registration* const registration = findTest(testName);
     if (!registration) {
         qCWarning(UnitTestLog) << "Unknown test" << testName;
         return 1;
     }
+
+    QElapsedTimer testTimer;
+    testTimer.start();
 
     // Clear debug messages before each test class
     TestDebug::clearMessages();
@@ -183,14 +221,29 @@ int run(QStringView testName, const QString& outputFile, TestShard shard, const 
         args << functions;
     }
 
-    QElapsedTimer testTimer;
-    testTimer.start();
-
     const int failures = QTest::qExec(test.get(), args);
     // Not left to the end of the process, where the application it uses is gone
     UnitTest::deleteSharedQmlEngine();
 
     const qint64 elapsed = testTimer.elapsed();
+
+    if (timings) {
+        const auto& times = test->functionTimes();
+        QJsonArray rows;
+        for (const auto& function : times) {
+            rows.append(QJsonObject{{"name", function.name}, {"elapsedMs", static_cast<qint64>(function.time.count())}});
+        }
+        QJsonObject suite{{"suite", registration->name}, {"shard", static_cast<int>(shard.index)}, {"elapsedMs", elapsed}, {"failures", failures}, {"rows", rows}};
+        if (!times.isEmpty()) {
+            suite.insert("setupMs", times.first().startedMs - testTimer.msecsSinceReference());
+            suite.insert("teardownMs", qMax<qint64>(0, testTimer.msecsSinceReference() + elapsed - times.last().startedMs - times.last().time.count()));
+        }
+        const QByteArray line = QJsonDocument(suite).toJson(QJsonDocument::Compact) + '\n';
+        if (timings->write(line) != line.size()) {
+            qCWarning(UnitTestLog) << "Cannot write test timings:" << timings->errorString();
+            return 1;
+        }
+    }
 
     // Printed as Qt Test's own lines are, last, where CTest keeps it of a passed test's output
     const QString slowest = slowestFunctions(test->functionTimes());

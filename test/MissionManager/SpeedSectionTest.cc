@@ -127,21 +127,12 @@ void SpeedSectionTest::_testItemCount()
 
 void SpeedSectionTest::_testAppendSectionItems()
 {
-    int seqNum = 0;
-    QList<MissionItem*> rgMissionItems;
-    // No settings specified to start
-    QCOMPARE(_speedSection->itemCount(), 0);
-    _speedSection->appendSectionItems(rgMissionItems, this, seqNum);
-    QCOMPARE(rgMissionItems.count(), 0);
-    QCOMPARE(seqNum, 0);
-    rgMissionItems.clear();
+    QVERIFY_NO_FAILURE(_checkSectionItems(*_speedSection));
+
     _speedSection->setSpecifyFlightSpeed(true);
-    _speedSection->appendSectionItems(rgMissionItems, this, seqNum);
-    QCOMPARE(rgMissionItems.count(), 1);
-    QCOMPARE(seqNum, 1);
     MissionItem expectedSpeedItem(
         0, MAV_CMD_DO_CHANGE_SPEED, MAV_FRAME_MISSION, _controllerVehicle->multiRotor() ? 1 : 0, _speedSection->flightSpeed()->rawValue().toDouble(), -1, 0, 0, 0, 0, true, false);
-    _missionItemsEqual(*rgMissionItems[0], expectedSpeedItem);
+    QVERIFY_NO_FAILURE(_checkSectionItems(*_speedSection, {&expectedSpeedItem}));
 }
 
 void SpeedSectionTest::_testScanForSection()

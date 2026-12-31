@@ -38,7 +38,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(CMAKE_AUTOGEN_USE_SYSTEM_INCLUDE ON)
 
-include(CompilerWarnings)
+include(TargetPolicy)
 
 # Experimental in CMake, where it fails without its experimental gate, and useful only with C++20 modules
 # set(CMAKE_EXPORT_BUILD_DATABASE ON)

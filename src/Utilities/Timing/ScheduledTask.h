@@ -16,6 +16,8 @@ public:
 
     Q_DISABLE_COPY_MOVE(ScheduledTask)
 
+    /// Cancel pending work on the previous scheduler before switching clocks.
+    void setScheduler(RuntimeScheduler& scheduler);
     bool schedule(std::chrono::microseconds delay, RuntimeScheduler::Callback callback);
     /// Runs @a callback every @a interval until cancelled or replaced. Each run is rescheduled before the callback,
     /// so the callback may cancel or replace it.

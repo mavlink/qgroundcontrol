@@ -1,6 +1,6 @@
 qt_add_library(FirstRunPromptDialogsModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     FirstRunPromptDialogsModule
     URI QGroundControl.FirstRunPromptDialogs
     VERSION 1.0
@@ -10,3 +10,5 @@ qt_add_qml_module(
         InitialSetupPrompt.qml
     NO_PLUGIN
 )
+
+qgc_configure_local_targets()

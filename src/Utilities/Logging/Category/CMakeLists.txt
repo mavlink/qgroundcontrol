@@ -13,3 +13,7 @@ target_sources(
         FILES
             QGCLoggingCategory.h
 )
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

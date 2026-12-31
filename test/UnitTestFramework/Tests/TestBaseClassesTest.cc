@@ -33,7 +33,8 @@ void TestBaseClassesTest::_testVehicleTestDerived()
     // What the dump of a failed test says about the vehicle
     connected->sendMavCommand(connected->defaultComponentId(), MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE, false /* showError */);
     const QString context = vehicleTest.doFailureContextSummary();
-    for (const QString& expected : {QStringLiteral("(active): initialConnect=complete parametersReady="), QStringLiteral("pending command: ")}) {
+    for (const QString& expected : {QStringLiteral("(active): initialConnect=complete parametersReady="), QStringLiteral("pending command: "), QStringLiteral("ackDueInMs="),
+                                    QStringLiteral("Recent MockLink messages: ")}) {
         QVERIFY2(context.contains(expected), qPrintable(context));
     }
     QVERIFY_NO_FAILURE(vehicleTest.doCleanup());
@@ -101,6 +102,23 @@ void TestBaseClassesTest::_testTestFunctionNamesAndShards()
     QCOMPARE(UnitTestRunner::testFunctionNames(*metaObject(), TestShard{2, 3}), QStringList({all.at(1), all.at(4), all.at(7)}));
     QCOMPARE(UnitTestRunner::testFunctionNames(*metaObject(), TestShard{3, 3}), QStringList({all.at(2), all.at(5), all.at(8)}));
     QVERIFY(UnitTestRunner::testFunctionNames(*metaObject(), TestShard{11, 11}).isEmpty());
+
+    // The measured slots tie at 8 ms on each side. New slots break the tie in declaration order.
+    const QMetaObject& timed = TimedShardFixture::staticMetaObject;
+    QCOMPARE(UnitTestRunner::testFunctionNames(timed, {1, 2}), QStringList({QStringLiteral("first"), QStringLiteral("longest")}));
+    QCOMPARE(UnitTestRunner::testFunctionNames(timed, {2, 2}), QStringList({QStringLiteral("medium"), QStringLiteral("shorter"), QStringLiteral("last")}));
+    QStringList functions = UnitTestRunner::testFunctionNames(timed);
+    functions.sort();
+    for (uint count = 1; count <= functions.size(); ++count) {
+        QStringList combined;
+        for (uint index = 1; index <= count; ++index) {
+            const QStringList shard = UnitTestRunner::testFunctionNames(timed, {index, count});
+            QVERIFY(!shard.isEmpty());
+            combined.append(shard);
+        }
+        combined.sort();
+        QCOMPARE(combined, functions);
+    }
 }
 
 void TestBaseClassesTest::_testTestOutputFileName()

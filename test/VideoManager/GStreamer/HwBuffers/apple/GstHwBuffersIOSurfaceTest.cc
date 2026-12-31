@@ -15,16 +15,18 @@
 #include "GStreamerTestHelpers.h"
 #include "GstHwPathRegistry.h"
 #include "HwBuffers/GstHwImageReadback.h"
+#include "TestEnvironment.h"
 #include "gstqgc/GstQgcFrameMap.h"
 
 void GstHwBuffersIOSurfaceTest::_testIOSurfaceFrameToImage()
 {
     GSTTEST_SKIP_UNLESS_FACTORIES("appsrc", "vtdec", "appsink");
-    QRhiMetalInitParams params;
-    const std::unique_ptr<QRhi> rhi(QRhi::create(QRhi::Metal, &params));
-    if (!rhi) {
+    if (!TestEnvironment::hasMetalDevice()) {
         QSKIP("No Metal device on this runner");
     }
+    QRhiMetalInitParams params;
+    const std::unique_ptr<QRhi> rhi(QRhi::create(QRhi::Metal, &params));
+    QVERIFY(rhi);
     QString loadError;
     const QList<GstTest::AccessUnit> units = GstTest::loadAccessUnits(QString::fromLatin1(GstTest::kH264Stream), &loadError);
     QVERIFY2(!units.isEmpty(), qPrintable(loadError));

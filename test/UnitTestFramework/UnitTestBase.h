@@ -199,6 +199,7 @@ public:
     {
         QString name;
         std::chrono::milliseconds time;
+        qint64 startedMs = 0;
     };
 
     const QList<FunctionTime>& functionTimes() const { return _functionTimes; }

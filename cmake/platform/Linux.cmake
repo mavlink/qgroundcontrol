@@ -9,7 +9,7 @@ endif()
 # ----------------------------------------------------------------------------
 # Linux-Specific Definitions
 # ----------------------------------------------------------------------------
-target_compile_definitions(QGCCore PRIVATE _GNU_SOURCE)
+target_compile_definitions(QGCCore PUBLIC _GNU_SOURCE)
 
 # ----------------------------------------------------------------------------
 # Linux Desktop Integration

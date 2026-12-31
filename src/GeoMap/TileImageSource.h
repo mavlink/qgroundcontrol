@@ -66,10 +66,8 @@ public:
 
     int pendingCount() const { return _pending.count(); }
 
-#ifdef QGC_UNITTEST_BUILD
     /// Test hook: kMaxTilesWithoutImagery takes too many tiles to reach in a test
     void setMaxTilesWithoutImagery(int count) { _maxTilesWithoutImagery = count; }
-#endif
 
 signals:
     void tileImageReady(int requestId, const QImage& image);

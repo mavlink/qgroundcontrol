@@ -44,4 +44,8 @@ target_include_directories(
     PRIVATE ${CMAKE_SOURCE_DIR}/src/Android # AndroidInterface.h
 )
 
-target_link_libraries(QGCCore PRIVATE QGCAndroidSerialPort)
+target_link_libraries(QGCCore PUBLIC QGCAndroidSerialPort)
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

@@ -55,7 +55,6 @@ std::unique_ptr<QQmlEngine> s_qmlEngine;
 
 UnitTest::UnitTest(QObject* parent)
     : UnitTestBase(parent)
-    , _mockVehicles(std::make_unique<MockVehicleFixture>())
 {}
 
 UnitTest::~UnitTest()
@@ -308,16 +307,26 @@ void UnitTest::init()
 void UnitTest::cleanup()
 {
     _cleanupCalled = true;
-    _mockVehicles->disconnectAdditional();
+    if (_mockVehicles) {
+        _mockVehicles->disconnectAdditional();
+    }
     _restoreSettings();
     UnitTestBase::cleanup();
     _failOnLeftovers();
 }
 
+MockVehicleFixture& UnitTest::mockVehicles()
+{
+    if (!_mockVehicles) {
+        _mockVehicles = std::make_unique<MockVehicleFixture>();
+    }
+    return *_mockVehicles;
+}
+
 std::pair<Vehicle*, MockLink*> UnitTest::connectAdditionalVehicle(const std::function<MockLink*()>& start)
 {
     expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
-    const std::pair<Vehicle*, MockLink*> connected = _mockVehicles->connectAdditional(start);
+    const std::pair<Vehicle*, MockLink*> connected = mockVehicles().connectAdditional(start);
     if (connected.first) {
         verifyExpectedLogMessage();
     }
@@ -341,9 +350,9 @@ void UnitTest::_restoreSettings()
 
     // Restoring one setting can change another, so repeat until all have their value
     constexpr int kMaxPasses = 3;
-    bool changed = true;
-    for (int pass = 0; changed && (pass < kMaxPasses); ++pass) {
-        changed = false;
+    QStringList differences;
+    for (int pass = 0; pass <= kMaxPasses; ++pass) {
+        bool changed = false;
         const QList<SettingsFact*> facts = SettingsManager::instance()->findChildren<SettingsFact*>();
         for (SettingsFact* const fact : facts) {
             // Groups create a fact on first use. Some facts get another value than their default at boot, but those
@@ -354,12 +363,22 @@ void UnitTest::_restoreSettings()
             }
             const QVariant value = (saved != _settingsBeforeTest.constEnd()) ? *saved : fact->rawDefaultValue();
             if (fact->rawValue() != value) {
-                fact->setRawValue(value);
-                changed = true;
+                if (pass == kMaxPasses) {
+                    differences.append(QStringLiteral("%1.%2").arg(QLatin1StringView(fact->parent()->metaObject()->className()), fact->name()));
+                } else {
+                    fact->setRawValue(value);
+                    changed = true;
+                }
             }
+        }
+        if (!changed) {
+            break;
         }
     }
     _settingsBeforeTest.clear();
+    if (!differences.isEmpty()) {
+        QFAIL(qPrintable(QStringLiteral("Settings still changed after restoration: %1").arg(differences.join(QStringLiteral(", ")))));
+    }
 }
 
 QString UnitTest::leftovers(const MockLink* kept)

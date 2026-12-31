@@ -5,23 +5,22 @@
 #include <optional>
 
 #include <QtCore/QElapsedTimer>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "LinkConfiguration.h"
+#include "MAVLinkChannelPool.h"
 #include "MAVLinkMessageType.h"
 
 class LinkManager;
 class QLoggingCategory;
 class QThread;
 class SigningController;
+class SigningKeyStore;
 
 /// \brief The link interface defines the interface for all links used to communicate with the ground station application.
 ///
 class LinkInterface : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
     friend class LinkManager;
 
 public:
@@ -86,11 +85,11 @@ protected:
     /// Links are only created by LinkManager so constructor is not public
     explicit LinkInterface(SharedLinkConfigurationPtr& config, QObject* parent = nullptr);
 
-    /// Called by the LinkManager during LinkInterface construction instructing the link to setup channels.
-    /// Default implementation allocates a single channel. But some link types (such as MockLink) need more than one.
-    virtual bool _allocateMavlinkChannel();
+    /// LinkManager supplies the shared channel pool and the application's signing store.
+    /// MockLink needs additional channels for the simulated vehicle.
+    virtual bool _allocateMavlinkChannel(MAVLinkChannelPool& channels, SigningKeyStore& keys);
 
-    virtual void _freeMavlinkChannel();
+    virtual void _freeMavlinkChannel(MAVLinkChannelPool& channels);
 
     void _connectionRemoved();
 
@@ -115,7 +114,7 @@ private:
 
     void _orphanWorkerThread(QThread* thread);
 
-    uint8_t _mavlinkChannel = std::numeric_limits<uint8_t>::max();
+    uint8_t _mavlinkChannel = MAVLinkChannelPool::InvalidChannel;
     bool _decodedFirstMavlinkPacket = false;
     int _vehicleReferenceCount = 0;
     bool _mavlinkV1TrafficReported = false;

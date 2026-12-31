@@ -19,11 +19,7 @@ bool hasPipelineSettings()
 /// GStreamer's or the experimental FFmpeg one.
 bool hasDecoderSettings()
 {
-#ifdef QGC_FFMPEG_VIDEO
-    return true;
-#else
-    return hasPipelineSettings();
-#endif
+    return VideoBackend::hasFFmpeg() || hasPipelineSettings();
 }
 
 }  // namespace
@@ -41,9 +37,9 @@ DECLARE_SETTINGGROUP(Video, "Video")
     (void) connect(new QMediaDevices(this), &QMediaDevices::videoInputsChanged, this, &VideoSettings::_updateVideoSources);
 
     _nameToMetaDataMap[videoSourceName]->setRawDefaultValue(videoDisabled);
-#ifdef QGC_FFMPEG_VIDEO
-    _nameToMetaDataMap[videoBackendName]->addEnumInfo(VideoSettings::tr("FFmpeg (experimental)"), VideoBackendFFmpeg);
-#endif
+    if (VideoBackend::hasFFmpeg()) {
+        _nameToMetaDataMap[videoBackendName]->addEnumInfo(VideoSettings::tr("FFmpeg (experimental)"), VideoBackendFFmpeg);
+    }
 }
 
 void VideoSettings::_updateVideoSources()
@@ -202,13 +198,7 @@ DECLARE_VIDEO_SETTINGSFACT_OFFERED(uvcRecordingCodec, _updateRecordingCodecs)
         return _##NAME##Fact;                                \
     }
 
-#ifdef QGC_FFMPEG_VIDEO
-// The experimental FFmpeg backend is a choice also without GStreamer, whose choice then plays through Qt Multimedia.
-DECLARE_VIDEO_SETTINGSFACT_VISIBLE(videoBackend, true)
-#else
-// Only a GStreamer build offers a choice: without GStreamer, Qt Multimedia plays the streams.
-DECLARE_VIDEO_SETTINGSFACT_VISIBLE(videoBackend, hasPipelineSettings())
-#endif
+DECLARE_VIDEO_SETTINGSFACT_VISIBLE(videoBackend, hasDecoderSettings())
 
 DECLARE_VIDEO_SETTINGSFACT_VISIBLE(forceVideoDecoder, hasDecoderSettings())
 DECLARE_VIDEO_SETTINGSFACT_VISIBLE(softwareDecoderThreads, hasDecoderSettings())
@@ -250,11 +240,9 @@ double VideoSettings::aspectRatioOf(int forcedAspectRatio)
 
 bool VideoSettings::backendTakesDecoderSettings(int backend) const
 {
-#ifdef QGC_FFMPEG_VIDEO
     if (backend == VideoBackendFFmpeg) {
-        return true;
+        return VideoBackend::hasFFmpeg();
     }
-#endif
     return (backend == VideoBackendGStreamer) && hasPipelineSettings();
 }
 

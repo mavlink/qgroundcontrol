@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         GimbalControllerTestBase.cc
         GimbalControllerTestBase.h
@@ -14,12 +14,12 @@ target_sources(
 set_source_files_properties(
     GimbalControllerDeltaYawTest.cc
     TARGET_DIRECTORY
-    QGCUnitTests
+    ${_qgc_test_target}
     PROPERTIES
         SKIP_UNITY_BUILD_INCLUSION ON
 )
 
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(GimbalControllerBasicsTest LABELS Integration Vehicle Joystick RESOURCE_LOCK Joystick)
 add_qgc_test_suites(

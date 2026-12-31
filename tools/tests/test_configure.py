@@ -11,9 +11,12 @@ import pytest
 from qgc_tools.cmake_configure import (
     CMakeConfig,
     configure,
+    local_cache_args,
     local_compiler_args,
     select_preset,
 )
+
+from ._helpers import commit_files, git
 
 pytestmark = pytest.mark.windows
 
@@ -138,6 +141,32 @@ def test_configure_keeps_the_cmake_of_the_build_directory(
     assert ("CMAKE_TOOLCHAIN_FILE" in invocation["env"]) == kept
 
 
+def test_only_new_local_worktrees_share_caches(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.delenv("CPM_SOURCE_CACHE", raising=False)
+    main = git_repo.resolve()
+    commit_files(main, {"file": "test"}, "base")
+    tree = main / "second"
+    git(main, "worktree", "add", "--detach", str(tree))
+    config = CMakeConfig(source_dir=tree)
+    shared = f"-DQGC_CCACHE_DIR:PATH={main.as_posix()}/.cache/ccache"
+    assert local_cache_args(CMakeConfig(source_dir=main)) == []
+    assert local_cache_args(config) == [
+        shared,
+        f"-DCPM_SOURCE_CACHE:PATH={main.as_posix()}/.cache/CPM",
+    ]
+    monkeypatch.setenv("CPM_SOURCE_CACHE", "custom")
+    assert local_cache_args(config) == [shared]
+    monkeypatch.setenv("CI", "1")
+    assert local_cache_args(config) == []
+    monkeypatch.delenv("CI")
+    (tree / "build").mkdir()
+    (tree / "build/CMakeCache.txt").touch()
+    assert local_cache_args(config) == []
+
+
 CLANG_ARGS = ["-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++"]
 
 
@@ -234,6 +263,9 @@ def test_cli_forwards_options_and_extra_cmake_arguments(
     invocation: dict[str, Any] = {}
     _capture_run(monkeypatch, invocation)
     monkeypatch.setattr(
+        configure_cli, "local_cache_args", lambda _config: ["-DQGC_CCACHE_DIR:PATH=shared"]
+    )
+    monkeypatch.setattr(
         configure_cli,
         "check_result_cache_args",
         lambda _source: ["-DQGC_CHECK_RESULT_CACHE_DIR:PATH=checks"],
@@ -256,5 +288,6 @@ def test_cli_forwards_options_and_extra_cmake_arguments(
     assert args[args.index("-S") + 1] == str(Path(configure_cli.__file__).resolve().parents[1])
     assert args[args.index("-B") + 1] == str(tmp_path / "out")
     assert args[-1] == "-DQGC_UNITY_BUILD=ON"
+    assert "-DQGC_CCACHE_DIR:PATH=shared" in args[:-1]
     assert "-DQGC_CHECK_RESULT_CACHE_DIR:PATH=checks" in args[:-1]
     assert not any("CMAKE_UNITY_BUILD" in arg for arg in args)

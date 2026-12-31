@@ -1,5 +1,5 @@
 target_include_directories(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../src/Utilities/Database

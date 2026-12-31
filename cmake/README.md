@@ -58,17 +58,22 @@ adding a C++ dependency in the [CI overview](../.github/ci-overview.md#add-a-c-d
 cache on every CMake file that declares a dependency and on `modules/GitSparseCheckout.cmake`
 ([caching notes](../.github/ci-notes/caching.md#cpm-and-gstreamer-sdk-caches)).
 
+Use `qgc_add_module(SOURCES ...)` to add a directory to `QGCCore`. It also applies project policy to local targets
+once Qt has created their resources. In other directories that define compiled targets, call `qgc_configure_local_targets()`
+after declaring them. The top level handles the root of a custom overlay.
+
 In the standard build, the autogen step (moc) of a project target does not wait for the libraries the target links
 (`qgc_configure_target()` sets `AUTOGEN_ORIGIN_DEPENDS OFF`), so the libraries' moc steps and compiles start together.
-Only `QGCCore` and the programs that link it wait for the generated protocol headers (`qgc-analysis-headers`). Add a new
-build-time header generator to that target when the core's moc can read its headers, or to the `AUTOGEN_TARGET_DEPENDS`
-of the target whose moc does. Custom builds keep CMake's dependencies because the standard build does not know their
-generators. The `CMake.AutogenGraph` test checks every project autogen step.
+The core and its programs wait for `qgc-analysis-headers`. The MAVLink, communications and FactSystem libraries need only
+`mavlink_enums`, which also generates the dialect headers. Add a new generator to `qgc-analysis-headers` when the
+core's moc reads its outputs, or to the `AUTOGEN_TARGET_DEPENDS` of the target whose moc does. Custom builds
+keep CMake's dependencies because the standard build does not know their generators. The `CMake.AutogenGraph`
+test checks every project autogen step.
 
-`QGCCore` holds everything but `main()`. The application and the test program `QGCUnitTests` link it with
-`qgc_link_core()`. Test include directories and test support libraries are attached to `QGCUnitTests`, never to
-`QGCCore`, whose objects would otherwise recompile whenever a test directory is added; configure fails when `QGCCore`
-gains an include directory under `test/`.
+`qgc_link_core()` links the application and `QGCUnitTests` to the same `QGCCore` library and `QGCAppStartup` objects.
+The startup objects carry the application entry logic, QML registration and resources into both executables.
+`QGC_ENABLE_MOCKLINK` is part of the core's public interface. Keep test definitions, includes and libraries on
+the [test targets](../test/README.md#register-in-cmakeliststxt) so changes to tests leave production objects intact.
 
 `QGC_USE_MOCCACHE` (default `ON`) routes AUTOMOC through a generated `<build>/moccache-launcher`, which runs
 `tools/moccache_launcher.py` to import [`tools/moccache/`](../tools/README.md#moccache) with cached bytecode.

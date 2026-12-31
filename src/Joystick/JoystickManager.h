@@ -27,9 +27,7 @@ class JoystickManager : public QObject
     Q_PROPERTY(int         joystickCount                         READ joystickCount                                                                        NOTIFY availableJoystickNamesChanged)
     // clang-format on
 
-#ifdef QGC_UNITTEST_BUILD
     friend class JoystickManagerTest;
-#endif
 
 public:
     explicit JoystickManager(QObject* parent = nullptr);

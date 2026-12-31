@@ -29,6 +29,7 @@ private slots:
     void _gnsCounts_data();
     void _gnsCounts();
     void _gnsReset();
+    void _recoverAfterCorruptFrame();
     void _malformedFixReports_data();
     void _malformedFixReports();
     void _delayedNavigation_data();

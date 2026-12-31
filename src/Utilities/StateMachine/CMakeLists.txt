@@ -54,3 +54,7 @@ target_include_directories(
         ${CMAKE_CURRENT_SOURCE_DIR}/States
         ${CMAKE_CURRENT_SOURCE_DIR}/Transitions
 )
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

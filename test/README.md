@@ -42,6 +42,12 @@ for stress runs, shards and JUnit output.
 
 - Set `QGC_TEST_VERBOSE=1` for more detail. Check the slowest functions at the end of the suite's output for
   blocking operations before raising a timeout.
+- Set `QGC_TEST_TIMINGS` to a directory for one JSON Lines file per process. The first record gives startup
+  time. Each suite records setup, rows (including per-row init and cleanup), and teardown in milliseconds.
+- Set `QGC_TEST_ORDER=reverse` or use an unsigned seed such as `QGC_TEST_ORDER=7729` to reorder suites in
+  each batch. Unset it before running the replay command printed on failure, which includes earlier suites.
+- To replay a RapidCheck failure, prefix the test command with the printed `RC_PARAMS` value. It includes
+  the seed and any nondefault settings, such as `RC_PARAMS="seed=7729 max_success=500"`.
 - For failures that occur only in parallel, check shared resources. On Linux, `just stress ScheduledTaskTest`
   runs concurrent copies with isolated settings and caches. For batch-only failures, check what `cleanup()`
   leaves in singletons.
@@ -101,8 +107,8 @@ UT_REGISTER_TEST(ScheduledTaskTest)
 
 ### Register in CMakeLists.txt
 
-Add the suite to the matching `add_qgc_test_suites()` call in its directory. This compiles the `.cc` and `.h`
-into `QGCUnitTests` and registers the suite with CTest.
+Add the suite to the matching `add_qgc_test_suites()` call in its directory. The directory's test group compiles the
+suite and links it into the shared `QGCUnitTests` runner. The same call registers the suite with CTest.
 
 ```cmake
 add_qgc_test_suites(LIGHTWEIGHT ScheduledTaskTest LABELS Unit Utilities)
@@ -121,12 +127,14 @@ List a lightweight suite that takes more than about half a second under `SEPARAT
 | `PROCESSORS <n>`                 | Reserve 2 CTest slots for a CPU-bound test or 1 (the default) otherwise                          |
 | `ENV_MODIFICATION`, `SKIP_REGEX` | CTest `ENVIRONMENT_MODIFICATION`, `SKIP_REGULAR_EXPRESSION`                                      |
 
-- A shard gets every n-th function in declaration order (data rows stay together). A shard that selects none fails, so
-  lower `SHARDS` when a class loses functions.
-- Add other sources, such as shared fixtures, with `target_sources(QGCUnitTests PRIVATE ...)`. `add_qgc_test()`
-  registers a second suite defined in another suite's files.
-- Keep test include directories and support libraries on `QGCUnitTests`. Configure rejects include directories
-  under `test/` on `QGCCore`, the code shared with the application, to prevent unnecessary recompilation.
+- Shards take every n-th function by default. To balance uneven suites, use `QGC_TEST_TIMINGS` to sum each
+  function's rows and add estimates such as `Q_CLASSINFO("durationMs._testPlaysMockStreams", "9800")` to the
+  suite. The runner assigns the longest functions first, keeping data rows together. Empty shards fail.
+- Add group-specific sources with `target_sources(${_qgc_test_target} PRIVATE ...)`. `add_qgc_test()` registers
+  a second suite defined in another suite's files.
+- Put group dependencies in the matching `qgc_add_test_group()` call in [test/CMakeLists.txt](CMakeLists.txt).
+  Use `QGCTestSupport` for dependencies shared by the runner and all groups. Configure rejects test include
+  directories on `QGCCore`.
 
 ### Labels and timeouts
 
@@ -169,8 +177,6 @@ function still has 80 seconds. On timeout Qt Test aborts and prints stacks, or j
 | `TerrainTest`                     | Terrain heights                                    |
 | `OfflineMissionTest`              | Mission logic without a vehicle                    |
 | `VehicleTest`                     | A connected MockLink vehicle (PX4)                 |
-| `VehicleTestAPM`                  | A connected ArduPilot vehicle                      |
-| `VehicleTestBetaflight`           | A connected Betaflight vehicle                     |
 | `VehicleTestNoInitialConnect`     | A PX4 vehicle without the initial connect sequence |
 | `VehicleTestManualConnect`        | The test calls `_connectMockLink()` itself         |
 | `ParameterTest`                   | `VehicleTest` for ParameterManager                 |
@@ -192,7 +198,8 @@ function still has 80 seconds. On timeout Qt Test aborts and prints stacks, or j
 
 ### MockLink vehicles
 
-`VehicleTest` connects a fresh PX4 vehicle in `init()`. Use `VehicleTestManualConnect` to control when it connects.
+`VehicleTest` connects a fresh PX4 vehicle in `init()`. Call `setAutopilotType()` in the constructor for another firmware.
+Use `VehicleTestManualConnect` to control when it connects.
 For a custom `MockConfiguration`, pass a function that starts the link to `_connectMockLink()`.
 `connectAdditionalVehicle()` adds a second vehicle. The fixture disconnects both during cleanup by default.
 
@@ -268,7 +275,8 @@ for the timings and MockLink defaults the runner sets before startup.
 For parameter loading, use `VehicleTestManualConnect` and call `useManualClock(ClockTarget::Parameters)`
 before connecting. Wait for MockLink to process each attempt before advancing the returned clock, as in
 [`ParameterManagerTest`](Vehicle/Parameters/ParameterManagerTest.cc). Additional targets share the vehicle's clock.
-The fixture disconnects a vehicle using manual time after the test.
+The fixture disconnects a vehicle using manual time after the test. For FTP and mission transfers, use
+[`TestFixtures::runTransfer()`](UnitTestFramework/Fixtures/VehicleTime.h) to deliver replies before advancing deadlines.
 
 ## Continuous Integration
 

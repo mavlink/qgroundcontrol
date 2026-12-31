@@ -13,11 +13,9 @@
 class FirmwareCatalog : public QObject
 {
     Q_OBJECT
-#ifdef QGC_UNITTEST_BUILD
     friend class FirmwareCatalogTest;            // Unit test
     friend class FirmwareUpgradeControllerTest;  // Unit test
     friend class FirmwareUpgradeUITest;          // Unit test
-#endif
 
 public:
     using Stack = FirmwareUpgradeController::AutoPilotStackType_t;

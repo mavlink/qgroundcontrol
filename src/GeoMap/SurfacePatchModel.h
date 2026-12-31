@@ -189,10 +189,8 @@ public:
     /// exists (see SurfaceAnalysis). The report goes to the debug output.
     Q_INVOKABLE void analyzeSurface() const;
 
-#ifdef QGC_UNITTEST_BUILD
     /// Test hook: completes all capped SurfaceModel update passes synchronously
     void drainUpdates();
-#endif
 
     int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     QVariant data(const QModelIndex& index, int role) const override;

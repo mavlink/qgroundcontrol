@@ -334,14 +334,12 @@ def test_failure_annotation_quotes_the_boot_test_report(
     with (
         patch.object(mod, "wait_for_adb_ready", return_value=True),
         patch.object(mod, "install_with_retries", return_value=True),
-        patch.object(mod, "grant_all_files_access") as grant,
         patch.object(mod, "run_boot_attempt", return_value=attempt) as run_attempt,
         patch.object(mod, "read_logcat", return_value="first attempt's whole logcat"),
         patch.object(mod.time, "sleep", lambda *_: None),
     ):
         exit_code = mod.main(["--apk", "qgc.apk", "--log-output", str(tmp_path / "boot.log")])
     assert exit_code == 1
-    grant.assert_called_once_with("org.mavlink.qgroundcontrol")
     assert run_attempt.call_count == 2
     out = capsys.readouterr().out
     assert (
@@ -441,11 +439,13 @@ class TestMainWatchesTheExit:
         with (
             patch.object(mod, "wait_for_adb_ready", return_value=True),
             patch.object(mod, "install_with_retries", return_value=True),
-            patch.object(mod, "grant_all_files_access"),
+            patch.object(mod, "run_command") as adb,
             patch.object(mod, "run_boot_attempt", return_value=attempt) as run_attempt,
             patch.object(mod, "watch_app_exit", return_value=watch) as watch_exit,
         ):
             exit_code = mod.main(["--apk", "qgc.apk", "--log-output", str(tmp_path / "boot.log")])
+        # A fresh install must boot without a separate adb permission grant.
+        adb.assert_not_called()
         watch_exit.assert_called_once_with(_COMPLETED, mod.EXIT_TIMEOUT_SECONDS)
         return exit_code, run_attempt
 
@@ -470,36 +470,3 @@ class TestMainWatchesTheExit:
             capsys.readouterr().out
         )
         assert (tmp_path / "boot.log").read_text() == logcat
-
-
-_GRANT_COMMAND = [
-    "adb",
-    "shell",
-    "appops",
-    "set",
-    "--uid",
-    "org.mavlink.qgroundcontrol",
-    "MANAGE_EXTERNAL_STORAGE",
-    "allow",
-]
-
-
-class TestGrantAllFilesAccess:
-    def test_a_failed_grant_only_warns(self, capsys: pytest.CaptureFixture[str]) -> None:
-        failed = subprocess.CompletedProcess(
-            args=_GRANT_COMMAND, returncode=255, stdout=b"", stderr=b"Unknown operation string"
-        )
-        with patch.object(mod, "run_command", return_value=failed):
-            mod.grant_all_files_access("org.mavlink.qgroundcontrol")
-        assert (
-            "::warning::Cannot grant org.mavlink.qgroundcontrol all-files access: "
-            "Unknown operation string"
-        ) in capsys.readouterr().out
-
-    def test_a_hung_grant_only_warns(self, capsys: pytest.CaptureFixture[str]) -> None:
-        hung = subprocess.TimeoutExpired(_GRANT_COMMAND, mod.ADB_PROBE_TIMEOUT_SECONDS)
-        with patch.object(mod, "run_command", side_effect=hung):
-            mod.grant_all_files_access("org.mavlink.qgroundcontrol")
-        assert "::warning::Granting org.mavlink.qgroundcontrol all-files access timed out" in (
-            capsys.readouterr().out
-        )

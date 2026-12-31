@@ -4,12 +4,12 @@
 # ============================================================================
 
 target_sources(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         Support/BluetoothTestBase.h
         Support/ScriptedBluetoothWorker.h
 )
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(LIGHTWEIGHT BluetoothConfigurationTest LABELS Unit Comms)
 # NoThreadSanitizer: Qt Bluetooth runs bluetoothd to read its version, and under TSan the forked child can hang before

@@ -31,3 +31,7 @@ target_sources(
             QtRuntimeScheduler.h
             ScheduledTask.h
 )
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

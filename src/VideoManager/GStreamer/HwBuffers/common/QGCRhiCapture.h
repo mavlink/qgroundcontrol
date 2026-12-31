@@ -27,21 +27,17 @@ struct DeviceSnapshot
 /// Returns the global snapshot. Atomic fields make individual reads thread-safe.
 DeviceSnapshot& deviceSnapshot() noexcept;
 
-#ifdef QGC_UNITTEST_BUILD
 /// Publishes @p rhi's device in deviceSnapshot() as the scene graph's render thread does for its own, and withdraws it
 /// when null. On the thread @p rhi lives on.
 void publishDeviceSnapshotForTest(QRhi* rhi);
-#endif
 
 /// Call once from the GUI thread once the main QQuickWindow exists; wires sceneGraph signals to maintain the device
 /// snapshot.
 void connectWindow(QQuickWindow* window);
 
-#ifdef QGC_UNITTEST_BUILD
 /// connectWindow(@p window), its scene graph counting as Qt Quick's QRhi one whatever this process renders with (the
 /// unit tests' is the software one).
 void connectQRhiWindowForTest(QQuickWindow* window);
-#endif
 
 /// Has @p handler called each time the connected window's scene graph comes up, once its device, if any, is in
 /// deviceSnapshot(), on the render thread; null for none.

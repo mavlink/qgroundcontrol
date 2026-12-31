@@ -5,7 +5,6 @@
 #include <QtCore/QRecursiveMutex>
 #include <QtCore/QString>
 #include <QtCore/QVariant>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "FactMetaData.h"
 
@@ -14,7 +13,6 @@
 class Fact : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
 
     // clang-format off
     Q_PROPERTY(int     componentId           READ componentId           CONSTANT)
@@ -70,8 +68,7 @@ public:
     explicit Fact(int componentId, const QString& name, FactMetaData::ValueType_t type, QObject* parent = nullptr);
     explicit Fact(const Fact& other, QObject* parent = nullptr);
 
-    /// Creates a Fact using the name and type from metaData. Also calls SettingsManager::adjustSettingMetaData allowing
-    /// custom builds to override the metadata.
+    /// Creates a Fact using the supplied metadata and any application overrides for this group.
     explicit Fact(const QString& settingsGroup, FactMetaData* metaData, QObject* parent = nullptr);
     virtual ~Fact();
 

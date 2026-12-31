@@ -17,7 +17,7 @@ target_sources(
 
 target_include_directories(
     QGCCore
-    PRIVATE
+    PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
         Generic
 )

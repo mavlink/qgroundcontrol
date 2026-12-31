@@ -129,12 +129,32 @@ function(qgc_optimize_autogen_sources target)
     )
     set_property(SOURCE "${_aggregate}" PROPERTY HEADER_FILE_ONLY ON)
 
-    # qmltyperegistrar rewrites its output even when a changed QObject isn't exported to QML.
-    # Compile a content-stable copy so Ninja can skip that compile. Keep Qt's Windows /bigobj flag.
+    set_source_files_properties(
+        ${_outputs}
+        PROPERTIES
+            SKIP_AUTOGEN ON
+            SKIP_UNITY_BUILD_INCLUSION ON
+    )
+    target_sources(
+        ${target}
+        PRIVATE
+            ${_outputs}
+    )
+endfunction()
+
+# Qt generates this unit from the core's moc metadata. Compile it once for both executables,
+# outside the archive where the linker could discard its unreferenced registration constructor.
+function(qgc_attach_qml_registration target startup)
     string(TOLOWER "${target}_qmltyperegistrations.cpp" _name)
     set(_registration "${CMAKE_CURRENT_BINARY_DIR}/${_name}")
     get_target_property(_sources ${target} SOURCES)
-    if(_registration IN_LIST _sources)
+    if(NOT _registration IN_LIST _sources)
+        message(FATAL_ERROR "Missing QML registration source for ${target}")
+    endif()
+    list(REMOVE_ITEM _sources "${_registration}")
+    set_property(TARGET ${target} PROPERTY SOURCES "${_sources}")
+    if(CMAKE_GENERATOR STREQUAL "Ninja")
+        # qmltyperegistrar rewrites its output even when no exported type changed. Keep Qt's /bigobj flag.
         set(_stable "${CMAKE_CURRENT_BINARY_DIR}/stable_${_name}")
         add_custom_command(
             OUTPUT "${_stable}"
@@ -149,37 +169,34 @@ function(qgc_optimize_autogen_sources target)
             PROPERTY COMPILE_OPTIONS
         )
         set_property(SOURCE "${_stable}" PROPERTY COMPILE_OPTIONS "${_options}")
-        set_property(SOURCE "${_registration}" PROPERTY HEADER_FILE_ONLY ON)
-        list(APPEND _outputs "${_stable}")
+        set(_registration "${_stable}")
     endif()
     set_source_files_properties(
-        ${_outputs}
+        "${_registration}"
         PROPERTIES
             SKIP_AUTOGEN ON
             SKIP_UNITY_BUILD_INCLUSION ON
     )
     target_sources(
-        ${target}
+        ${startup}
         PRIVATE
-            ${_outputs}
+            "${_registration}"
     )
 endfunction()
 
-# Links an executable's main() with QGCCore and compiles it with the same include directories and definitions.
-# The whole archive, because plugin factories, resources and QML types register themselves and nothing refers to them.
+# Link both programs to the same startup objects and preserve the core's self-registering plugin factories.
 function(qgc_link_core target)
     # Qt scans an executable's QML imports, for the plugins to link and to deploy, only if it links Qt6::Qml itself.
     target_link_libraries(
         ${target}
         PRIVATE
+            QGCAppStartup
             QGCCore
             Qt6::Qml
     )
     # Not $<LINK_LIBRARY:...>, which hides the core when Qt walks the linked targets for the plugins to link or deploy.
     set_property(TARGET ${target} PROPERTY LINK_LIBRARY_OVERRIDE "WHOLE_ARCHIVE,QGCCore")
     set_property(TARGET ${target} PROPERTY QT_QML_IMPORT_SCANNER_EXTRA_ROOT_PATHS "${CMAKE_SOURCE_DIR}/src")
-    target_include_directories(${target} PRIVATE $<TARGET_PROPERTY:QGCCore,INCLUDE_DIRECTORIES>)
-    target_compile_definitions(${target} PRIVATE $<TARGET_PROPERTY:QGCCore,COMPILE_DEFINITIONS>)
     # Its moc reads the same generated protocol headers as the core's.
     set_property(
         TARGET ${target}
@@ -203,6 +220,12 @@ function(qgc_add_big_resources target resource_name)
         return()
     endif()
 
+    # For resources declared in a subdirectory Qt creates a pass-1 target. Without this edge Xcode
+    # also assigns its generation rule to the object library, producing two rules for the same file.
+    if(TARGET ${target}_${resource_name})
+        add_dependencies(${_object_library} ${target}_${resource_name})
+    endif()
+
     # rcc patches the payload into the pass-1 object; LTO objects hold compiler IR instead of that placeholder.
     set(_properties INTERPROCEDURAL_OPTIMIZATION)
     foreach(_config IN LISTS CMAKE_CONFIGURATION_TYPES CMAKE_BUILD_TYPE)
@@ -217,6 +240,14 @@ function(qgc_add_big_resources target resource_name)
     # Only targets in this directory see the rule for the patched object; Qt adds that link for static libraries.
     get_target_property(_target_type ${target} TYPE)
     get_target_property(_target_directory ${target} SOURCE_DIR)
+    if(_target_type STREQUAL "OBJECT_LIBRARY")
+        # TARGET_OBJECTS omits the precompiled object patched by rcc's second pass.
+        target_sources(
+            ${target}
+            INTERFACE
+                "${CMAKE_CURRENT_BINARY_DIR}/.qt/rcc/qrc_${resource_name}${CMAKE_CXX_OUTPUT_EXTENSION}"
+        )
+    endif()
     if(NOT _target_type STREQUAL "STATIC_LIBRARY" AND NOT _target_directory STREQUAL CMAKE_CURRENT_SOURCE_DIR)
         add_custom_target(
             ${target}_${resource_name}_pass2

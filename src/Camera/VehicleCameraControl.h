@@ -10,6 +10,7 @@
 #include "MAVLinkLib.h"
 #include "MavlinkCameraControlInterface.h"
 #include "QmlObjectListModel.h"
+#include "ScheduledTask.h"
 
 class QGCVideoStreamInfo;
 class QNetworkAccessManager;
@@ -53,13 +54,10 @@ public:
     VehicleCameraControl(const mavlink_camera_information_t* info, Vehicle* vehicle, int compID, QObject* parent = nullptr);
     ~VehicleCameraControl() override;
 
-    struct Timings
-    {
-        std::chrono::milliseconds settingsRefresh{1000};       ///< From an accepted zoom or focus command to the request for the new settings
-        std::chrono::milliseconds continuousZoomRefresh{250};  ///< Between requests for the settings during a continuous zoom
-    };
-    /// Read by each new camera.
-    static Timings timings;
+    static constexpr std::chrono::milliseconds kSettingsRefresh{1000};
+    static constexpr std::chrono::milliseconds kContinuousZoomRefresh{250};
+    /// Select the refresh clock before sending zoom or focus commands.
+    void setScheduler(RuntimeScheduler& scheduler);
 
     /// Reduce a vehicle-supplied name to something safe to embed in a file name. Everything
     /// that could act as a path separator, a drive or NTFS stream qualifier, or a directory
@@ -341,8 +339,10 @@ protected:
     QTimer _streamInfoTimer;
     QTimer _streamStatusTimer;
     QTimer _cameraSettingsTimer;
-    QTimer _cameraSettingsRefreshTimer;
-    QTimer _continuousZoomRefreshTimer;  ///< Keeps the zoom level current while a continuous zoom runs
+    void _refreshCameraSettings();
+    RuntimeScheduler* const _refreshClock = RuntimeScheduler::orDefault(nullptr, this);
+    ScheduledTask _settingsRefresh{_refreshClock, this};
+    ScheduledTask _zoomRefresh{_refreshClock, this};
     QTimer _storageInfoTimer;
     QmlObjectListModel _streams;
     QList<QGCVideoStreamInfo*> _selectableStreams;

@@ -1,9 +1,7 @@
 # ----------------------------------------------------------------------------
 # Qt Quick Test (QML Testing)
 # ----------------------------------------------------------------------------
-if(TARGET Qt6::QuickTest)
-    target_link_libraries(QGCUnitTests PRIVATE Qt6::QuickTest)
-else()
+if(NOT TARGET Qt6::QuickTest)
     message(WARNING "Qt6::QuickTest not found - QML testing disabled")
     return()
 endif()
@@ -20,8 +18,6 @@ target_sources(
         QmlItems.h
         QmlTesting.h
 )
-
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # Dedicated out-of-process Qt Quick Test executable.
 # This runs tst_*.qml files through quick_test_main(), which cannot run
@@ -64,3 +60,5 @@ foreach(_check_target check check-unit check-fast check-ci)
         add_dependencies(${_check_target} QGCQmlQuickTests)
     endif()
 endforeach()
+
+qgc_configure_local_targets()

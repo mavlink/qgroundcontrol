@@ -251,7 +251,7 @@ void PlanMasterControllerTest::_testInitialDownloadPreservesEdits()
         QVERIFY(!_masterController->dirtyForSave());
     }
     if (deferredDirty) {
-        _masterController->_setDirtyForSaveUnitTest(false);
+        _masterController->_dirtyForSave = false;
     }
 
     if (switchAfterEdit) {
@@ -774,7 +774,7 @@ void PlanMasterControllerTest::_flyViewClearKeepsPlanView()
     QVERIFY(!missionClear.first().at(0).toBool());
     QTRY_VERIFY_WITH_TIMEOUT(!flyController.missionController()->containsItems(), TestTimeout::longMs());
     QVERIFY(_masterController->dirtyForUpload());
-    _masterController->_setDirtyForUploadUnitTest(false);
+    _masterController->_dirtyForUpload = false;
 
     QSignalSpy fenceClear(_vehicle->geoFenceManager(), &GeoFenceManager::removeAllComplete);
     flyController.geoFenceController()->removeAllFromVehicle();
@@ -782,7 +782,7 @@ void PlanMasterControllerTest::_flyViewClearKeepsPlanView()
     QVERIFY(!fenceClear.first().at(0).toBool());
     QTRY_VERIFY_WITH_TIMEOUT(!flyController.geoFenceController()->containsItems(), TestTimeout::longMs());
     QVERIFY(_masterController->dirtyForUpload());
-    _masterController->_setDirtyForUploadUnitTest(false);
+    _masterController->_dirtyForUpload = false;
 
     QSignalSpy rallyClear(_vehicle->rallyPointManager(), &RallyPointManager::removeAllComplete);
     flyController.rallyPointController()->removeAllFromVehicle();
@@ -1014,8 +1014,8 @@ void PlanMasterControllerTest::_testDirtyFlagsMatrix()
         }
     };
 
-    _masterController->_setDirtyForSaveUnitTest(dirtyStateToBool(initialDirtyForSave));
-    _masterController->_setDirtyForUploadUnitTest(dirtyStateToBool(initialDirtyForUpload));
+    _masterController->_dirtyForSave = dirtyStateToBool(initialDirtyForSave);
+    _masterController->_dirtyForUpload = dirtyStateToBool(initialDirtyForUpload);
 
     const bool initialDirtyForSaveBool = _masterController->dirtyForSave();
     const bool initialDirtyForUploadBool = _masterController->dirtyForUpload();
@@ -1169,7 +1169,7 @@ void PlanMasterControllerTest::_testBackgroundSyncPreservesFileAssociation()
 {
     _masterController->loadFromFile(":/unittest/MissionPlanner.waypoints");
     QVERIFY(!_masterController->currentPlanFile().isEmpty());
-    _masterController->_setDirtyForSaveUnitTest(true);
+    _masterController->_dirtyForSave = true;
 
     // Manager loadComplete also fires for the automatic download at vehicle connect. When no
     // download was requested the editor contents are preserved, so the file association and

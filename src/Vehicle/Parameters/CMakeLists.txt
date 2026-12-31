@@ -3,9 +3,8 @@
 # Parameter loading, caching and writing, and the controller for setup pages
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         BulkRefreshJob.cc
         BulkRefreshJob.h
         FactPanelController.cc
@@ -13,5 +12,3 @@ target_sources(
         ParameterManager.cc
         ParameterManager.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

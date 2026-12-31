@@ -78,3 +78,7 @@ add_qgc_test(AndroidSerialPortInfoTest LIGHTWEIGHT LABELS Unit Comms)
 add_qgc_test(AndroidSerialPortPosixTest LIGHTWEIGHT LABELS Unit Comms)
 add_qgc_test(AndroidSerialPortUsbErrorTest LIGHTWEIGHT LABELS Unit Comms)
 add_qgc_test(AndroidSerialPortUsbTest LIGHTWEIGHT LABELS Unit Comms)
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

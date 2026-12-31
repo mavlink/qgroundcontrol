@@ -5,7 +5,7 @@
 # ============================================================================
 
 target_sources(
-    QGCCore
+    QGCVideoReceiver
     PRIVATE
         QtVideoRecorder.cc
         QtVideoRecorder.h
@@ -14,5 +14,4 @@ target_sources(
         RecordingPlan.cc
         RecordingPlan.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCVideoReceiver PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

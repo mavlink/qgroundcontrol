@@ -81,7 +81,6 @@ std::span<const HwPathDescriptor* const> paths() noexcept;
 /// True when a compiled path imports frames as @p path.
 bool has(HwVideoBufferPath path) noexcept;
 
-#ifdef QGC_UNITTEST_BUILD
 /// paths() returns only @p paths while alive, then what it returned before.
 class ScopedPathsForTest
 {
@@ -95,7 +94,6 @@ private:
     std::vector<const HwPathDescriptor*> _paths;
     const std::vector<const HwPathDescriptor*>* _previous = nullptr;
 };
-#endif
 
 }  // namespace GstHwPathRegistry
 

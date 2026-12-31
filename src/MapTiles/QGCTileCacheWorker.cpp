@@ -12,14 +12,7 @@
 
 QGC_LOGGING_CATEGORY(QGCTileCacheWorkerLog, "MapTiles.QGCTileCacheWorker")
 
-#ifdef QGC_UNITTEST_BUILD
 std::function<QGCCacheTile*(const QString&)> QGCCacheWorker::_unitTestTileGenerator;
-
-void QGCCacheWorker::setUnitTestTileGenerator(std::function<QGCCacheTile*(const QString& hash)> generator)
-{
-    _unitTestTileGenerator = std::move(generator);
-}
-#endif
 
 QGCCacheWorker::QGCCacheWorker(QObject* parent)
     : QThread(parent)
@@ -239,7 +232,6 @@ void QGCCacheWorker::_getTile(QGCMapTask* mtask)
     // Under unit tests a cache miss consults the synthetic tile generator instead of
     // erroring, so tile consumers never fall back to real network fetches (late
     // replies race UI teardown and crash). See UnitTestTileGenerator.
-#ifdef QGC_UNITTEST_BUILD
     if (_unitTestTileGenerator) {
         QGCCacheTile* const generated = _unitTestTileGenerator(task->hash());
         if (generated) {
@@ -247,7 +239,6 @@ void QGCCacheWorker::_getTile(QGCMapTask* mtask)
             return;
         }
     }
-#endif
 
     task->setError("Tile not in cache database");
 }

@@ -213,13 +213,22 @@ def test_native_package_uninstalls_after_failed_smoke_test(module, monkeypatch, 
     )
 
 
-def test_provisioned_vm_build_reuses_environment(module, tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("build_type", "preset"),
+    [
+        ("Release", "Linux"),
+        ("Debug", "Linux-debug"),
+        ("RelWithDebInfo", "Linux-relwithdebinfo"),
+        ("MinSizeRel", None),
+    ],
+)
+def test_provisioned_vm_build_reuses_environment(module, tmp_path, monkeypatch, build_type, preset):
     script = module("deploy/multipass/build_in_vm.py")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("BUILD_DIR", str(tmp_path))
     monkeypatch.setenv("QT_OUT", str(tmp_path / "Qt"))
     monkeypatch.setenv("QGC_PYTHON_ENV", "/opt/qgc-venv")
-    monkeypatch.delenv("BUILD_TYPE", raising=False)
+    monkeypatch.setenv("BUILD_TYPE", build_type)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     artifact = tmp_path / "QGroundControl.AppImage"
     artifact.touch()
@@ -234,7 +243,12 @@ def test_provisioned_vm_build_reuses_environment(module, tmp_path, monkeypatch):
     )
     configure = next(call for call in calls if "-S" in call)
     assert configure[0].endswith("/gcc_64/bin/qt-cmake")
-    assert configure[1:3] == ["--preset", "Linux"]
+    assert configure[configure.index("-B") + 1] == str(tmp_path)
+    if preset:
+        assert configure[1:3] == ["--preset", preset]
+        assert "-G" not in configure
+    else:
+        assert configure[1:4] == ["-G", "Ninja", "-DCMAKE_BUILD_TYPE=MinSizeRel"]
     assert (tmp_path / "qgc-appimage-path").read_text().strip() == str(artifact)
 
 

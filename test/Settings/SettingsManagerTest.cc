@@ -2,11 +2,38 @@
 
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QSettings>
 
+#include "FlyViewSettings.h"
 #include "PlanViewSettings.h"
 #include "SettingsManager.h"
 
 UT_REGISTER_TEST(SettingsManagerTest)
+
+void SettingsManagerTest::_resetViewSettings_data()
+{
+    QTest::addColumn<bool>("resetFlyView");
+    QTest::newRow("fly") << true;
+    QTest::newRow("plan") << false;
+}
+
+void SettingsManagerTest::_resetViewSettings()
+{
+    QFETCH(bool, resetFlyView);
+    // These two groups persist identically named Facts under separate keys.
+    FlyViewSettings().geoMapCameraTilt()->setRawValue(25.0);
+    PlanViewSettings().geoMapCameraTilt()->setRawValue(50.0);
+    QCOMPARE(FlyViewSettings().geoMapCameraTilt()->rawValue().toDouble(), 25.0);
+    QCOMPARE(PlanViewSettings().geoMapCameraTilt()->rawValue().toDouble(), 50.0);
+
+    QSettings().remove(resetFlyView ? FlyViewSettings::settingsGroup : PlanViewSettings::settingsGroup);
+    FlyViewSettings fly;
+    PlanViewSettings plan;
+    Fact* const reset = resetFlyView ? fly.geoMapCameraTilt() : plan.geoMapCameraTilt();
+    Fact* const kept = resetFlyView ? plan.geoMapCameraTilt() : fly.geoMapCameraTilt();
+    QVERIFY(reset->valueEqualsDefault());
+    QCOMPARE(kept->rawValue().toDouble(), resetFlyView ? 50.0 : 25.0);
+}
 
 void SettingsManagerTest::_registerCustomGroup()
 {

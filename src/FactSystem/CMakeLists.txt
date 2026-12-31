@@ -3,24 +3,49 @@
 # Facts, their metadata and data binding
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
-        Fact.cc
-        Fact.h
-        FactGroup.cc
-        FactGroup.h
-        FactGroupWithId.cc
-        FactGroupWithId.h
-        FactMetaData.cc
-        FactMetaData.h
-        MAVLinkParamType.cc
-        MAVLinkParamType.h
-        SettingsFact.cc
-        SettingsFact.h
+qgc_add_module(
+    SOURCES
+        FactSystemQmlTypes.h
 )
 
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+qt_add_library(
+    QGCFactSystem STATIC
+    Fact.cc
+    FactGroup.cc
+    FactGroupWithId.cc
+    FactMetaData.cc
+    MAVLinkParamType.cc
+    SettingsFact.cc
+)
+target_sources(
+    QGCFactSystem
+    PUBLIC
+        FILE_SET HEADERS
+        FILES
+            Fact.h
+            FactGroup.h
+            FactGroupWithId.h
+            FactMetaData.h
+            MAVLinkParamType.h
+            SettingsFact.h
+)
+target_link_libraries(
+    QGCFactSystem
+    PUBLIC
+        Qt6::Core
+        QGCMAVLink
+    PRIVATE
+        Qt6::Qml
+        QGCAppMessages
+        QGCLoggingCategory
+        QGCParsing
+)
+set_property(
+    TARGET QGCFactSystem
+    APPEND
+    PROPERTY AUTOGEN_TARGET_DEPENDS mavlink_enums
+)
+target_link_libraries(QGCCore PUBLIC QGCFactSystem)
 
 # ----------------------------------------------------------------------------
 # Fact Controls UI

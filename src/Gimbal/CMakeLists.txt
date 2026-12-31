@@ -3,9 +3,8 @@
 # Camera gimbal control and stabilization
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         Gimbal.cc
         Gimbal.h
         GimbalController.cc
@@ -21,5 +20,3 @@ qt_add_resources(
     FILES
         GimbalFact.json
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

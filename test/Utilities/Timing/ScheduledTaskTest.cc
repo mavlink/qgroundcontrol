@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include <QtCore/QRegularExpression>
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
 #include <QtTest/QSignalSpy>
@@ -33,6 +34,23 @@ void ScheduledTaskTest::_replacementAndReentrantScheduling()
     first.cancel();
     QVERIFY(scheduler.advanceBy(std::chrono::microseconds::zero()));
     QCOMPARE(delivered, QList<int>({1, 2, 3}));
+}
+
+void ScheduledTaskTest::_switchClocks()
+{
+    ManualScheduler original;
+    ManualScheduler replacement;
+    ScheduledTask task(&original, this);
+    int calls = 0;
+    QVERIFY(task.scheduleRepeating(std::chrono::seconds(1), [&]() { ++calls; }));
+    task.setScheduler(replacement);
+    QCOMPARE(original.pendingCount(), 0);
+    QVERIFY(!task.active());
+    QVERIFY(task.schedule(std::chrono::seconds(1), [&]() { ++calls; }));
+    QVERIFY(original.advanceBy(std::chrono::seconds(2)));
+    QCOMPARE(calls, 0);
+    QVERIFY(replacement.advanceBy(std::chrono::seconds(1)));
+    QCOMPARE(calls, 1);
 }
 
 void ScheduledTaskTest::_advanceToNextLiveDeadline()
@@ -192,6 +210,11 @@ void ScheduledTaskTest::_invalidRequests()
     QCOMPARE(scheduler->schedule(nullptr, zero, [] {}), RuntimeScheduler::TaskId{0});
     QCOMPARE(scheduler->schedule(&context, zero, {}), RuntimeScheduler::TaskId{0});
     QCOMPARE(scheduler->schedule(&context, RuntimeScheduler::MAX_DELAY + std::chrono::microseconds(1), [] {}), RuntimeScheduler::TaskId{0});
+    if (useQt) {
+        // Windows can decline a precise timer at the maximum interval. Qt then registers a coarse timer.
+        ignoreLogMessage("default", QtWarningMsg,
+                         QRegularExpression(QStringLiteral("^QEventDispatcherWin32Private::registerTimer: Failed to create a precise timer with interval 4294967295 ms,")));
+    }
     const auto maximum = scheduler->schedule(&context, RuntimeScheduler::MAX_DELAY, [] {});
     QVERIFY(maximum);
     scheduler->cancel(maximum);
@@ -246,4 +269,4 @@ void ScheduledTaskTest::_callbackDestroysDependency()
     QTRY_VERIFY_WITH_TIMEOUT(called, TestTimeout::shortMs());
 }
 
-UT_REGISTER_TEST(ScheduledTaskTest)
+QGC_REGISTER_PORTABLE_TEST(ScheduledTaskTest)

@@ -30,13 +30,11 @@ add_qgc_test_suites(
 add_qgc_test_suites(LIGHTWEIGHT UnitTestLogExpectationTest LABELS Unit)
 add_qgc_test_suites(LIGHTWEIGHT UnitTestAsyncHelpersTest LABELS Unit Utilities)
 
-# Add test <name>, which passes when a run of the given suites, functions or data rows has output matching <regex>. The
-# other properties are those of UnitTestLogExpectationTest.
-function(_qgc_add_runner_output_test name regex)
-    list(TRANSFORM ARGN PREPEND "--unittest:" OUTPUT_VARIABLE _suites)
+# Run harness checks in the same environment as the lightweight suites.
+function(_qgc_add_runner_test name)
     add_test(
         NAME ${name}
-        COMMAND $<TARGET_FILE:QGCUnitTests> ${_suites} --allow-multiple
+        COMMAND ${ARGN}
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
     )
     foreach(_property IN ITEMS LABELS TIMEOUT ENVIRONMENT ENVIRONMENT_MODIFICATION)
@@ -45,8 +43,16 @@ function(_qgc_add_runner_output_test name regex)
             set_tests_properties(${name} PROPERTIES ${_property} "${_value}")
         endif()
     endforeach()
+endfunction()
+
+# Check the output of a run of the given suites, functions or data rows.
+function(_qgc_add_runner_output_test name regex)
+    list(TRANSFORM ARGN PREPEND "--unittest:" OUTPUT_VARIABLE _suites)
+    _qgc_add_runner_test(${name} $<TARGET_FILE:QGCUnitTests> ${_suites} --allow-multiple)
     set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION "${regex}")
 endfunction()
+
+_qgc_add_runner_test(UnitTestTimings "${CMAKE_COMMAND}" "-DTEST_EXE=$<TARGET_FILE:QGCUnitTests>" -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckRunnerTimings.cmake")
 
 # QGC_LOG_LEVEL warns of a level it doesn't know, before the first test
 _qgc_add_runner_output_test(UnitTestStartupWarning "FAIL!  : Startup Unexpected log messages.*QGC_LOG_LEVEL: unknown level" UnitTestLogExpectationTest)
@@ -60,6 +66,20 @@ _qgc_add_runner_output_test(
 )
 _qgc_add_runner_output_test(
     UnitTestBatchFailure "Rerun .*--unittest:SuiteWarningProbe --allow-multiple.*Start testing of UnitTestLogExpectationTest" SuiteWarningProbe UnitTestLogExpectationTest
+)
+set_property(
+    TEST UnitTestBatchFailure
+    APPEND
+    PROPERTY ENVIRONMENT "QGC_TEST_ORDER="
+)
+_qgc_add_runner_output_test(UnitTestSettingsLeak "Settings still changed after restoration: .*audioMuted" SettingsLeakProbe)
+_qgc_add_runner_output_test(
+    UnitTestReverseOrder "Rerun .*--unittest:UnitTestLogExpectationTest --unittest:SuiteWarningProbe --allow-multiple" SuiteWarningProbe UnitTestLogExpectationTest
+)
+set_property(
+    TEST UnitTestReverseOrder
+    APPEND
+    PROPERTY ENVIRONMENT "QGC_TEST_ORDER=reverse"
 )
 # Two rows and a function without rows, beside initTestCase() and cleanupTestCase()
 set(_function QGCCommandLineParserTest::_testParseUnitTestShard)

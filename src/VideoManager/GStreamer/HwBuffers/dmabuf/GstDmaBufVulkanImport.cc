@@ -226,17 +226,11 @@ const DeviceFns& deviceFns(QVulkanInstance& inst, VkDevice dev)
     return fns;
 }
 
-/// The images of one frame and their memory, owned by the frame's GstVulkanOwnedFrameTextures, and the buffer they
-/// sample.
-struct OwnedPlanes
-{
-    VkDevice dev = VK_NULL_HANDLE;
-    std::array<VkImage, kMaxPlanes> images{};
-    std::array<VkDeviceMemory, kMaxPlanes> memories{};
-    /// Referenced until the GPU is done with the images, so the decoder can't write the next frame into it meanwhile.
-    GstBuffer* buffer = nullptr;
-    DeviceFns fns;
-};
+using GstDmaBufVulkan::OwnedPlanes;
+
+}  // namespace
+
+namespace GstDmaBufVulkan {
 
 void destroyPlanes(const OwnedPlanes& owned)
 {
@@ -252,6 +246,10 @@ void destroyPlanes(const OwnedPlanes& owned)
         gst_buffer_unref(owned.buffer);
     }
 }
+
+}  // namespace GstDmaBufVulkan
+
+namespace {
 
 /// What a waiter thread takes of a retired frame: its buffer, and the fence of the GPU work that sampled its images.
 struct RetiredBuffer
@@ -342,6 +340,10 @@ void retire(VkQueue queue, const OwnedPlanes& owned)
     t_retiredPlanes.push_back(std::move(retired));
     reapRetired(owned.dev, /*waitAll=*/false);
 }
+
+}  // namespace
+
+namespace GstDmaBufVulkan {
 
 /// Release callback for the textures owning @p owned (see GstVulkanOwnedFrameTextures::adoptVulkanResources). Qt
 /// destroys a frame's textures when their pool slot is reused, which can be right after the frame that last sampled
@@ -454,10 +456,6 @@ std::optional<ImportOutcome> importPlane(const DeviceFns& fns, VkDevice dev, VkP
     }
     return std::nullopt;
 }
-
-}  // namespace
-
-namespace GstDmaBufVulkan {
 
 void requestDeviceExtensions()
 {
@@ -610,29 +608,6 @@ QVideoFrameTexturesUPtr importTextures(GstHwVideoBuffer& source, QRhi& rhi, std:
     }
     return textures;
 }
-
-#ifdef QGC_UNITTEST_BUILD
-std::optional<ImportOutcome> importPlaneForTest(const DeviceFns& fns, const GstQtDmaBufImport::Plane& plane)
-{
-    OwnedPlanes owned;
-    owned.fns = fns;
-    const std::optional<ImportOutcome> failure = importPlane(fns, VK_NULL_HANDLE, VK_NULL_HANDLE, plane, VK_FORMAT_R8_UNORM, QSize(64, 64), owned.images[0], owned.memories[0]);
-    destroyPlanes(owned);
-    return failure;
-}
-
-std::function<void()> deferredReleaseForTest(QRhi& rhi, const DeviceFns& fns, GstBuffer* buffer)
-{
-    OwnedPlanes owned;
-    // Any non-null handles: only @p fns is given them.
-    owned.dev = VkDevice(quintptr(1));
-    owned.images[0] = VkImage(quintptr(1));
-    owned.memories[0] = VkDeviceMemory(quintptr(1));
-    owned.buffer = gst_buffer_ref(buffer);
-    owned.fns = fns;
-    return deferredRelease(rhi, VK_NULL_HANDLE, owned);
-}
-#endif
 
 }  // namespace GstDmaBufVulkan
 
