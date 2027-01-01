@@ -90,8 +90,6 @@ public:
     double editableAlt(void) const final;
     double amslEntryAlt(void) const final;
     double amslExitAlt(void) const final { return amslEntryAlt(); };
-    double minAMSLAltitude(void) const final;
-    double maxAMSLAltitude(void) const final;
 
     static constexpr const char* canonicalName = QT_TR_NOOP("Structure Scan");
 

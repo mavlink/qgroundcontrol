@@ -387,7 +387,10 @@ build-fuzz/bin/qgc_compression_extraction_fuzzer -max_total_time=60 build-fuzz/s
 
 ### Manual test plans
 
-`plans/` holds `.plan` files for checking 2D/3D mission display by hand (not for flying), one per MockLink home location
-and PX4/ArduPilot vehicle type. Start a MockLink with the matching home, load the plan in Plan View and upload it.
-`PlanMasterControllerTest::_testManualTestPlansLoad` keeps them loadable. Regenerate them with
-`test/plans/generate_test_plans.py` after changing the generator.
+`plans/` holds `.plan` files for checking 2D/3D mission display by hand (not for flying).
+`PlanMasterControllerTest::_testManualTestPlansLoad` keeps them loadable.
+
+- One per MockLink home location and PX4/ArduPilot vehicle type: start a MockLink with the matching home, load the plan
+  in Plan View and upload it. Regenerate them with `test/plans/generate_test_plans.py` after changing the generator.
+- `Monument-Valley-*.plan`: low places and hits over real terrain. `TerrainProfileTest` checks them against the published
+  terrain tiles in `test/Terrain`, so changing a plan means working out its expected clearances again.

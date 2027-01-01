@@ -439,34 +439,35 @@ void SurfacePatchModelTest::_segmentBelowTerrain_data()
 {
     QTest::addColumn<double>("fromAltitude");
     QTest::addColumn<double>("toAltitude");
-    QTest::addColumn<double>("ignoreStartMeters");
-    QTest::addColumn<double>("ignoreEndMeters");
+    QTest::addColumn<bool>("ignoreStart");
+    QTest::addColumn<bool>("ignoreEnd");
     QTest::addColumn<double>("legMeters");
     QTest::addColumn<int>("hillZoom");             // 300 m tile on the leg, 0 = none
     QTest::addColumn<double>("hillOffsetMeters");  // hill position past the leg midpoint
     QTest::addColumn<bool>("belowTerrain");
 
     // Ground is 100 m everywhere
-    QTest::addRow("level above ground") << 150.0 << 150.0 << 0.0 << 0.0 << 2000.0 << 0 << 0.0 << false;
-    QTest::addRow("touching the ground is clear") << 100.0 << 100.0 << 0.0 << 0.0 << 2000.0 << 0 << 0.0 << false;
-    QTest::addRow("ends below ground") << 150.0 << 99.9 << 0.0 << 0.0 << 2000.0 << 0 << 0.0 << true;
-    QTest::addRow("starts below ground") << 99.9 << 150.0 << 0.0 << 0.0 << 2000.0 << 0 << 0.0 << true;
-    QTest::addRow("takeoff start ignored") << 99.9 << 150.0 << 10.0 << 0.0 << 2000.0 << 0 << 0.0 << false;
-    QTest::addRow("land end ignored") << 150.0 << 99.9 << 0.0 << 10.0 << 2000.0 << 0 << 0.0 << false;
-    QTest::addRow("ignore at the other end") << 150.0 << 99.9 << 10.0 << 0.0 << 2000.0 << 0 << 0.0 << true;
-    QTest::addRow("hill mid-leg") << 200.0 << 200.0 << 0.0 << 0.0 << 2000.0 << 17 << 0.0 << true;
-    QTest::addRow("clears the hill") << 400.0 << 400.0 << 0.0 << 0.0 << 2000.0 << 17 << 0.0 << false;
-    QTest::addRow("no altitude") << qQNaN() << 50.0 << 0.0 << 0.0 << 2000.0 << 0 << 0.0 << false;
+    QTest::addRow("level above ground") << 150.0 << 150.0 << false << false << 2000.0 << 0 << 0.0 << false;
+    QTest::addRow("along the ground") << 100.0 << 100.0 << false << false << 2000.0 << 0 << 0.0 << true;
+    QTest::addRow("down to the ground") << 150.0 << 100.0 << false << false << 2000.0 << 0 << 0.0 << false;
+    QTest::addRow("ends below ground") << 150.0 << 99.9 << false << false << 2000.0 << 0 << 0.0 << true;
+    QTest::addRow("starts below ground") << 99.9 << 150.0 << false << false << 2000.0 << 0 << 0.0 << true;
+    QTest::addRow("takeoff start ignored") << 99.9 << 150.0 << true << false << 2000.0 << 0 << 0.0 << false;
+    QTest::addRow("land end ignored") << 150.0 << 99.9 << false << true << 2000.0 << 0 << 0.0 << false;
+    QTest::addRow("ignore at the other end") << 150.0 << 99.9 << true << false << 2000.0 << 0 << 0.0 << true;
+    QTest::addRow("hill mid-leg") << 200.0 << 200.0 << false << false << 2000.0 << 17 << 0.0 << true;
+    QTest::addRow("clears the hill") << 400.0 << 400.0 << false << false << 2000.0 << 17 << 0.0 << false;
+    QTest::addRow("no altitude") << qQNaN() << 50.0 << false << false << 2000.0 << 0 << 0.0 << false;
     // ~50 m ridge between 250 m samples: a mission path piece must keep 30 m spacing (PR 15248 review)
-    QTest::addRow("narrow ridge on a 50 km leg") << 200.0 << 200.0 << 0.0 << 0.0 << 50000.0 << 19 << 125.0 << true;
+    QTest::addRow("narrow ridge on a 50 km leg") << 200.0 << 200.0 << false << false << 50000.0 << 19 << 125.0 << true;
 }
 
 void SurfacePatchModelTest::_segmentBelowTerrain()
 {
     QFETCH(double, fromAltitude);
     QFETCH(double, toAltitude);
-    QFETCH(double, ignoreStartMeters);
-    QFETCH(double, ignoreEndMeters);
+    QFETCH(bool, ignoreStart);
+    QFETCH(bool, ignoreEnd);
     QFETCH(double, legMeters);
     QFETCH(int, hillZoom);
     QFETCH(double, hillOffsetMeters);
@@ -479,7 +480,7 @@ void SurfacePatchModelTest::_segmentBelowTerrain()
 
     // No field without a camera: nothing to collide with
     SurfacePatchModel model;
-    QVERIFY(!model.segmentBelowTerrain(from, to, ignoreStartMeters, ignoreEndMeters));
+    QVERIFY(!model.segmentBelowTerrain(from, to, ignoreStart, ignoreEnd));
 
     // The event loop never spins: the flat source's zero tiles stay queued
     GeoMapCamera camera;
@@ -495,7 +496,7 @@ void SurfacePatchModelTest::_segmentBelowTerrain()
         QVERIFY(model.heightField()->insertTile(TileMath::tileForWorld(hillWorld, hillZoom), uniformGrid(300.0f)));
     }
 
-    QCOMPARE(model.segmentBelowTerrain(from, to, ignoreStartMeters, ignoreEndMeters), belowTerrain);
+    QCOMPARE(model.segmentBelowTerrain(from, to, ignoreStart, ignoreEnd), belowTerrain);
 }
 
 // The surface-pick tests below never spin the event loop after attach: the

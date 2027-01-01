@@ -39,8 +39,6 @@ public:
     // ComplexMissionItem overrides
     QString patternName() const final { return tr(canonicalName); }
     double complexDistance() const final { return _scanDistance; }
-    double minAMSLAltitude() const final { return amslEntryAlt(); }
-    double maxAMSLAltitude() const final { return amslExitAlt(); }
     int lastSequenceNumber() const final;
     bool load(const QJsonObject& complexObject, int sequenceNumber, QString& errorString) final;
     double greatestDistanceTo(const QGeoCoordinate& other) const final;

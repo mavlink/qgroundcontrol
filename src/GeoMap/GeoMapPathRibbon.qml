@@ -15,6 +15,7 @@ GeoMapItem {
     property color lineColor: "white"
     /// Raises the whole path. Applied at the anchor, so a change does not rebuild the path.
     property real altitudeBias: 0
+    property bool throughTerrain: false     ///< The terrain does not hide the ribbon
 
     // The geometry lives inside the 3D delegate (created/destroyed with the scene); this bridges its anchor out
     // for the coordinate binding below
@@ -69,10 +70,12 @@ GeoMapItem {
                     property color pathColor: root.lineColor
                     // Required by flightpath.frag; this path never highlights
                     property color highlightColor: root.lineColor
+                    property color secondHighlightColor: root.lineColor
+                    property real highlightPull: 0
                     property real pathOpacity: root.node3DOpacity
                     // Ramps in as the terrain flattens, effectively disabling depth testing in 2D mode (see
                     // flightpath.vert)
-                    property real depthPull: root.scene ? 0.5 * (1.0 - root.scene.terrainScale) : 0.0
+                    property real depthPull: root.throughTerrain ? 0.5 : (root.scene ? 0.5 * (1.0 - root.scene.terrainScale) : 0.0)
                 }
 
                 Component.onCompleted: {

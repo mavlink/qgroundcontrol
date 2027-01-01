@@ -79,15 +79,12 @@ TransectStyleComplexItem::TransectStyleComplexItem(PlanMasterController* masterC
 
     connect(_cameraCalc.distanceToSurface(), &Fact::rawValueChanged, this, &TransectStyleComplexItem::_amslEntryAltChanged);
     connect(_cameraCalc.distanceToSurface(), &Fact::rawValueChanged, this, &TransectStyleComplexItem::_amslExitAltChanged);
-    connect(_cameraCalc.distanceToSurface(), &Fact::rawValueChanged, this, &TransectStyleComplexItem::minAMSLAltitudeChanged);
-    connect(_cameraCalc.distanceToSurface(), &Fact::rawValueChanged, this, &TransectStyleComplexItem::maxAMSLAltitudeChanged);
     connect(&_cameraCalc, &CameraCalc::distanceModeChanged, this, &TransectStyleComplexItem::_amslEntryAltChanged);
     connect(&_cameraCalc, &CameraCalc::distanceModeChanged, this, &TransectStyleComplexItem::_amslExitAltChanged);
-    connect(&_cameraCalc, &CameraCalc::distanceModeChanged, this, &TransectStyleComplexItem::minAMSLAltitudeChanged);
-    connect(&_cameraCalc, &CameraCalc::distanceModeChanged, this, &TransectStyleComplexItem::maxAMSLAltitudeChanged);
     connect(&_cameraCalc, &CameraCalc::distanceModeChanged, this, &TransectStyleComplexItem::_updateFlightPathSegmentsSignal);
     connect(&_cameraCalc, &CameraCalc::distanceModeChanged, this, &TransectStyleComplexItem::_distanceModeChanged);
-    connect(&_cameraCalc, &CameraCalc::distanceModeChanged, _missionController, &MissionController::recalcTerrainProfile);
+    // The type of the leg which arrives at the item depends on the frame
+    connect(&_cameraCalc, &CameraCalc::distanceModeChanged, _missionController, &MissionController::_recalcFlightPathSegmentsSignal);
 
     connect(&_hoverAndCaptureFact, &Fact::rawValueChanged, this, &TransectStyleComplexItem::_handleHoverAndCaptureEnabled);
 
@@ -258,6 +255,11 @@ bool TransectStyleComplexItem::_load(const QJsonObject& complexObject, bool forP
         _visualTransectExitIndices.clear();
         _entryCoordinate = _visualTransectPoints.count() ? _visualTransectPoints.first().value<QGeoCoordinate>() : QGeoCoordinate();
         _exitCoordinate = _visualTransectPoints.count() ? _visualTransectPoints.last().value<QGeoCoordinate>() : QGeoCoordinate();
+        QList<QGeoCoordinate> transectCoordinates;
+        for (const QVariant& point : std::as_const(_visualTransectPoints)) {
+            transectCoordinates.append(point.value<QGeoCoordinate>());
+        }
+        _setBoundingCube(QGCGeoBoundingCube::around(transectCoordinates));
         _isIncomplete = false;
 
         // Load generated mission items
@@ -310,32 +312,16 @@ bool TransectStyleComplexItem::_load(const QJsonObject& complexObject, bool forP
         if (innerObject.contains(_jsonTerrainFlightSpeed)) {
             _vehicleSpeed = innerObject[_jsonTerrainFlightSpeed].toDouble();
         }
-
-        if (!forPresets) {
-            // We have to grovel through mission items to determine min/max alt
-            _minAMSLAltitude = qQNaN();
-            _maxAMSLAltitude = qQNaN();
-            for (const MissionItem* missionItem : _loadedMissionItems) {
-                const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, QGCMAVLink::VehicleClassGeneric, missionItem->command());
-                if (uiInfo && uiInfo->specifiesCoordinate() && !uiInfo->isStandaloneCoordinate()) {
-                    _minAMSLAltitude = std::fmin(_minAMSLAltitude, missionItem->param7());
-                    _maxAMSLAltitude = std::fmax(_maxAMSLAltitude, missionItem->param7());
-                }
-            }
-        }
     }
 
     if (!forPresets) {
         if (_cameraCalc.distanceMode() == QGroundControlQmlGlobal::AltitudeFrameTerrain) {
-            // Terrain frame requires terrain data in order to know AMSL coordinate heights for each mission item
-            _queryMissionItemCoordHeights();
-        } else {
-            emit minAMSLAltitudeChanged();
-            emit maxAMSLAltitudeChanged();
-            _amslEntryAltChanged();
-            _amslExitAltChanged();
-            emit _updateFlightPathSegmentsSignal();
+            _buildFlightPathCoordInfoFromMissionItems();
+            _queryFlightPathTerrainHeights();
         }
+        _amslEntryAltChanged();
+        _amslExitAltChanged();
+        emit _updateFlightPathSegmentsSignal();
     }
 
     return true;
@@ -360,8 +346,11 @@ void TransectStyleComplexItem::setMissionFlightStatus(MissionFlightStatus_t& mis
     ComplexMissionItem::setMissionFlightStatus(missionFlightStatus);
     if (!QGC::fuzzyCompare(_vehicleSpeed, missionFlightStatus.vehicleSpeed)) {
         _vehicleSpeed = missionFlightStatus.vehicleSpeed;
-        // Vehicle speed change affects max climb/descent rates calcs for terrain so we need to re-adjust
-        _rebuildTransects();
+        // Vehicle speed change affects max climb/descent rates calcs for terrain so we need to re-adjust. Other modes
+        // don't depend on the speed, and a rebuild would throw away the mission items loaded from a plan.
+        if (_cameraCalc.distanceMode() == QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain) {
+            _rebuildTransects();
+        }
         emit timeBetweenShotsChanged();
     }
 }
@@ -419,12 +408,12 @@ void TransectStyleComplexItem::_rebuildTransects(void)
     _terrainPathRequest.cancel();
     _terrainPolyPathQueryTimer.stop();
     _transects.clear();
+    _terrainCoordRequest.cancel();
     _rgPathHeightInfo.clear();
     _rgFlightPathCoordInfo.clear();
+    _rgFlightPathTerrainHeights.clear();
 
     _rebuildTransectsPhase1();
-
-    _minAMSLAltitude = _maxAMSLAltitude = qQNaN();
 
     switch (_cameraCalc.distanceMode()) {
     case QGroundControlQmlGlobal::AltitudeFrameMixed:
@@ -433,10 +422,13 @@ void TransectStyleComplexItem::_rebuildTransects(void)
         return;
     case QGroundControlQmlGlobal::AltitudeFrameRelative:
     case QGroundControlQmlGlobal::AltitudeFrameAbsolute:
-    case QGroundControlQmlGlobal::AltitudeFrameTerrain:
-        // Terrain height not needed to calculate path, as TerrainFrame specifies a fixed altitude over terrain, doesn't need to know the actual terrain height
-        // so vehicle is responsible for having or not this altitude calculation, so we can build the flight path right away.
         _buildFlightPathCoordInfoFromTransects();
+        break;
+    case QGroundControlQmlGlobal::AltitudeFrameTerrain:
+        // The vehicle follows the terrain at a fixed height, so the path can be built right away. Terrain heights are only
+        // needed to know how high that is above sea level.
+        _buildFlightPathCoordInfoFromTransects();
+        _queryFlightPathTerrainHeights();
         break;
     case QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain:
         // Query the terrain data. Once available flight path will be calculated, as on this mode QGC actually calculates the individual altitude for each waypoint
@@ -480,9 +472,6 @@ void TransectStyleComplexItem::_rebuildTransects(void)
     emit lastSequenceNumberChanged(lastSequenceNumber());
     emit timeBetweenShotsChanged();
     emit additionalTimeDelayChanged();
-
-    emit minAMSLAltitudeChanged();
-    emit maxAMSLAltitudeChanged();
 
     emit _updateFlightPathSegmentsSignal();
     _amslEntryAltChanged();
@@ -544,7 +533,7 @@ void TransectStyleComplexItem::_updateFlightPathSegmentsDontCallDirectly(void)
         } else {
             // We are either:
             //  - Working from live transect data of an interactive editing session
-            //  - Working from loaded mission items which have had terrain heights queried for
+            //  - Working from loaded terrain frame mission items
             // In both cases _rgFlightPathCoordInfo will be set up for use
             if (_rgFlightPathCoordInfo.count()) {
                 FlightPathSegment::SegmentType segmentType = _cameraCalc.distanceMode() == QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain
@@ -553,7 +542,7 @@ void TransectStyleComplexItem::_updateFlightPathSegmentsDontCallDirectly(void)
                 for (int i = 0; i < _rgFlightPathCoordInfo.count() - 1; i++) {
                     const QGeoCoordinate& fromCoord = _rgFlightPathCoordInfo[i].coord;
                     const QGeoCoordinate& toCoord = _rgFlightPathCoordInfo[i + 1].coord;
-                    _appendFlightPathSegment(segmentType, fromCoord, fromCoord.altitude(), toCoord, toCoord.altitude());
+                    _appendFlightPathSegment(segmentType, fromCoord, _flightPathAmslAltitude(i), toCoord, _flightPathAmslAltitude(i + 1));
                 }
             }
         }
@@ -603,30 +592,16 @@ void TransectStyleComplexItem::_reallyQueryTransectsPathHeightInfo(void)
     }
 }
 
-void TransectStyleComplexItem::_queryMissionItemCoordHeights(void)
+void TransectStyleComplexItem::_queryFlightPathTerrainHeights(void)
 {
-    qCDebug(TransectStyleComplexItemLog) << "_queryMissionItemCoordHeights";
-
-    _rgFlyThroughMissionItemCoords.clear();
-
-    if (_terrainCoordRequest.isActive()) {
-        // We are already waiting on another query. We don't care about those results any more.
-        qCWarning(TransectStyleComplexItemLog) << "Internal error: _queryMissionItemCoordHeights called multiple times";
+    QList<QGeoCoordinate> coordinates;
+    coordinates.reserve(_rgFlightPathCoordInfo.count());
+    for (const CoordInfo_t& coordInfo : std::as_const(_rgFlightPathCoordInfo)) {
+        coordinates.append(coordInfo.coord);
     }
 
-    // We need terrain heights below each mission item we fly through which is terrain frame
-    for (const MissionItem* missionItem : _loadedMissionItems) {
-        if (missionItem->frame() == MAV_FRAME_GLOBAL_TERRAIN_ALT) {
-            const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, QGCMAVLink::VehicleClassGeneric, missionItem->command());
-            if (uiInfo && uiInfo->specifiesCoordinate() && !uiInfo->isStandaloneCoordinate()) {
-                _rgFlyThroughMissionItemCoords.append(missionItem->coordinate());
-            }
-        }
-    }
-
-    if (_rgFlyThroughMissionItemCoords.count()) {
-        _terrainCoordRequest =
-            TerrainElevation::instance()->requestHeights(_rgFlyThroughMissionItemCoords, this, [this](const TerrainHeights& result) { _missionItemCoordTerrainData(result); });
+    if (!coordinates.isEmpty()) {
+        _terrainCoordRequest = TerrainElevation::instance()->requestHeights(coordinates, this, [this](const TerrainHeights& result) { _flightPathTerrainData(result); });
     }
 }
 
@@ -659,18 +634,15 @@ void TransectStyleComplexItem::_polyPathTerrainData(const TerrainPathHeights& re
     }
 }
 
-void TransectStyleComplexItem::_missionItemCoordTerrainData(const TerrainHeights& result)
+void TransectStyleComplexItem::_flightPathTerrainData(const TerrainHeights& result)
 {
-    qCDebug(TransectStyleComplexItemLog) << "_missionItemCoordTerrainData" << result.ok();
-
-    _rgPathHeightInfo.clear();
-    emit readyForSaveStateChanged();
+    qCDebug(TransectStyleComplexItemLog) << "_flightPathTerrainData" << result.ok();
 
     if (result.ok()) {
-        // Now that we have terrain data we can adjust
-        _rgFlyThroughMissionItemCoordsTerrainHeights = result.heights;
-        _adjustForAvailableTerrainData();
-        emit readyForSaveStateChanged();
+        _rgFlightPathTerrainHeights = result.heights;
+        _amslEntryAltChanged();
+        _amslExitAltChanged();
+        emit _updateFlightPathSegmentsSignal();
     }
 }
 
@@ -702,34 +674,20 @@ void TransectStyleComplexItem::_adjustForAvailableTerrainData(void)
         return;
     case QGroundControlQmlGlobal::AltitudeFrameRelative:
     case QGroundControlQmlGlobal::AltitudeFrameAbsolute:
+    case QGroundControlQmlGlobal::AltitudeFrameTerrain:
         // No additional work needed
         return;
     case QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain:
         _buildFlightPathCoordInfoFromPathHeightInfoForCalcAboveTerrain();
         _adjustForMaxRates();
         _adjustForTolerance();
-        _minAMSLAltitude = qQNaN();
-        _maxAMSLAltitude = qQNaN();
-        for (const CoordInfo_t& coordInfo : _rgFlightPathCoordInfo) {
-            _minAMSLAltitude = std::fmin(_minAMSLAltitude, coordInfo.coord.altitude());
-            _maxAMSLAltitude = std::fmax(_maxAMSLAltitude, coordInfo.coord.altitude());
-        }
         emit lastSequenceNumberChanged(lastSequenceNumber());
-        break;
-    case QGroundControlQmlGlobal::AltitudeFrameTerrain:
-        if (_loadedMissionItems.count()) {
-            _buildFlightPathCoordInfoFromMissionItems();
-        } else {
-            _buildFlightPathCoordInfoFromPathHeightInfoForTerrainFrame();
-        }
         break;
     }
 
     _amslEntryAltChanged();
     _amslExitAltChanged();
     emit _updateFlightPathSegmentsSignal();
-    emit minAMSLAltitudeChanged();
-    emit maxAMSLAltitudeChanged();
 }
 
 /// Returns the altitude in between the two points on a line.
@@ -867,8 +825,6 @@ void TransectStyleComplexItem::_adjustForTolerance(void)
 
 void TransectStyleComplexItem::_buildFlightPathCoordInfoFromTransects(void)
 {
-    _minAMSLAltitude = _maxAMSLAltitude = qQNaN();
-
     double distanceToSurface = _cameraCalc.distanceToSurface()->rawValue().toDouble();
 
     _rgFlightPathCoordInfo.clear();
@@ -892,8 +848,6 @@ void TransectStyleComplexItem::_buildFlightPathCoordInfoFromTransects(void)
 
 void TransectStyleComplexItem::_buildFlightPathCoordInfoFromPathHeightInfoForCalcAboveTerrain(void)
 {
-    _minAMSLAltitude = _maxAMSLAltitude = qQNaN();
-
     if (_rgPathHeightInfo.count() == 0) {
         qCWarning(TransectStyleComplexItemLog) << "TransectStyleComplexItem::_buildFlightPathCoordInfoFromPathHeightInfo terrain height needed but _rgPathHeightInfo.count() == 0";
         return;
@@ -969,74 +923,17 @@ void TransectStyleComplexItem::_buildFlightPathCoordInfoFromPathHeightInfoForCal
     }
 }
 
-void TransectStyleComplexItem::_buildFlightPathCoordInfoFromPathHeightInfoForTerrainFrame(void)
-{
-    _minAMSLAltitude = _maxAMSLAltitude = qQNaN();
-
-    if (_rgPathHeightInfo.count() == 0) {
-        qCWarning(TransectStyleComplexItemLog)
-            << "TransectStyleComplexItem::_buildFlightPathCoordInfoFromPathHeightInfoForTerrainFrame terrain height needed but _rgPathHeightInfo.count() == 0";
-        return;
-    }
-
-    double distanceToSurface = _cameraCalc.distanceToSurface()->rawValue().toDouble();
-
-    _rgFlightPathCoordInfo.clear();
-    int pathHeightIndex = 0;
-    for (int transectIndex = 0; transectIndex < _transects.count(); transectIndex++) {
-        const QList<CoordInfo_t>& transect = _transects[transectIndex];
-
-        // Build flight path for transect
-        for (int transectCoordIndex = 0; transectCoordIndex < transect.count() - 1; transectCoordIndex++) {
-            CoordInfo_t fromCoordInfo = transect[transectCoordIndex];
-            CoordInfo_t toCoordInfo = transect[transectCoordIndex + 1];
-
-            const auto& pathHeightInfo = _rgPathHeightInfo[pathHeightIndex++];
-
-            fromCoordInfo.coord.setAltitude(distanceToSurface + pathHeightInfo.heights.first());
-            toCoordInfo.coord.setAltitude(distanceToSurface + pathHeightInfo.heights.last());
-
-            if (transectCoordIndex == 0) {
-                _rgFlightPathCoordInfo.append(fromCoordInfo);
-            }
-            _rgFlightPathCoordInfo.append(toCoordInfo);
-        }
-
-        // Even though we don't use it we still have path heights for the turnaround segment
-        pathHeightIndex++;
-    }
-}
-
 void TransectStyleComplexItem::_buildFlightPathCoordInfoFromMissionItems(void)
 {
-    _minAMSLAltitude = _maxAMSLAltitude = qQNaN();
-
-    if (_rgFlyThroughMissionItemCoordsTerrainHeights.count() == 0) {
-        qCWarning(TransectStyleComplexItemLog) << "_buildFlightPathCoordInfoFromMissionItems - terrain height needed but _rgFlyThroughMissionItemCoordsTerrainHeights.count() == 0";
-        return;
-    }
-    if (_rgFlyThroughMissionItemCoordsTerrainHeights.count() != _rgFlyThroughMissionItemCoords.count()) {
-        qCWarning(TransectStyleComplexItemLog)
-            << "_buildFlightPathCoordInfoFromMissionItems - _rgFlyThroughMissionItemCoordsTerrainHeights.count() != _rgFlyThroughMissionItemCoords.count()";
-        return;
-    }
-    if (_rgFlyThroughMissionItemCoords.count() < 2) {
-        qCWarning(TransectStyleComplexItemLog) << "_buildFlightPathCoordInfoFromMissionItems - rgFlyThroughMissionItemCoords.count() < 2";
-        return;
-    }
-
     _rgFlightPathCoordInfo.clear();
-    for (int i = 0; i < _rgFlyThroughMissionItemCoords.count() - 1; i++) {
-        double heightAtCoord = _rgFlyThroughMissionItemCoordsTerrainHeights[i];
-
-        // Since we are working from loading mission items the CoordInfo_t.coordType doesn't really matter
-        CoordInfo_t fromCoordInfo = {_rgFlyThroughMissionItemCoords[i], CoordTypeInterior};
-        CoordInfo_t toCoordInfo = {_rgFlyThroughMissionItemCoords[i + 1], CoordTypeInterior};
-
-        fromCoordInfo.coord.setAltitude(fromCoordInfo.coord.altitude() + heightAtCoord);
-        toCoordInfo.coord.setAltitude(toCoordInfo.coord.altitude() + heightAtCoord);
-
-        _rgFlightPathCoordInfo.append(fromCoordInfo);
+    for (const MissionItem* missionItem : std::as_const(_loadedMissionItems)) {
+        if (missionItem->frame() == MAV_FRAME_GLOBAL_TERRAIN_ALT) {
+            const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, QGCMAVLink::VehicleClassGeneric, missionItem->command());
+            if (uiInfo && uiInfo->specifiesCoordinate() && !uiInfo->isStandaloneCoordinate()) {
+                // Since we are working from loaded mission items the CoordInfo_t.coordType doesn't really matter
+                _rgFlightPathCoordInfo.append({missionItem->coordinate(), CoordTypeInterior});
+            }
+        }
     }
 }
 
@@ -1355,10 +1252,13 @@ double TransectStyleComplexItem::editableAlt() const
     return _cameraCalc.distanceToSurface()->rawValue().toDouble();
 }
 
-bool TransectStyleComplexItem::_flightPathAltitudesAreAmsl(void) const
+double TransectStyleComplexItem::_flightPathAmslAltitude(qsizetype index) const
 {
-    // A terrain frame flight path is built at its height above the terrain, until terrain heights are added to it
-    return _cameraCalc.distanceMode() != QGroundControlQmlGlobal::AltitudeFrameTerrain || _rgPathHeightInfo.count() != 0;
+    const double altitude = _rgFlightPathCoordInfo[index].coord.altitude();
+    if (_cameraCalc.distanceMode() != QGroundControlQmlGlobal::AltitudeFrameTerrain) {
+        return altitude;
+    }
+    return index < _rgFlightPathTerrainHeights.count() ? altitude + _rgFlightPathTerrainHeights[index] : qQNaN();
 }
 
 double TransectStyleComplexItem::amslEntryAlt(void) const
@@ -1375,28 +1275,19 @@ double TransectStyleComplexItem::amslEntryAlt(void) const
         break;
     case QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain:
     case QGroundControlQmlGlobal::AltitudeFrameTerrain:
-        if (_loadedMissionItems.count()) {
+        if (_cameraCalc.distanceMode() == QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain && _loadedMissionItems.count()) {
             // The first item might not be a waypoint we have to find it.
             for (int i = 0; i < _loadedMissionItems.count(); i++) {
                 MissionItem* item = _loadedMissionItems[i];
                 const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, QGCMAVLink::VehicleClassGeneric, item->command());
                 if (uiInfo && uiInfo->specifiesCoordinate() && !uiInfo->isStandaloneCoordinate()) {
-                    if (_cameraCalc.distanceMode() == QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain) {
-                        // AltitudeFrameCalcAboveTerrain has AMSL alt in param 7
-                        alt = item->param7();
-                    } else {
-                        // AltitudeFrameTerrain has terrain frame relative alt in param 7. So we need terrain heights to calc AMSL.
-                        if (_rgPathHeightInfo.count()) {
-                            alt = item->param7() + _rgPathHeightInfo.first().heights.first();
-                        }
-                    }
+                    // AltitudeFrameCalcAboveTerrain has AMSL alt in param 7
+                    alt = item->param7();
                     break;
                 }
             }
-        } else {
-            if (_rgFlightPathCoordInfo.count() != 0 && _flightPathAltitudesAreAmsl()) {
-                alt = _rgFlightPathCoordInfo.first().coord.altitude();
-            }
+        } else if (!_rgFlightPathCoordInfo.isEmpty()) {
+            alt = _flightPathAmslAltitude(0);
         }
         break;
     case QGroundControlQmlGlobal::AltitudeFrameMixed:
@@ -1419,28 +1310,19 @@ double TransectStyleComplexItem::amslExitAlt(void) const
         break;
     case QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain:
     case QGroundControlQmlGlobal::AltitudeFrameTerrain:
-        if (_loadedMissionItems.count()) {
+        if (_cameraCalc.distanceMode() == QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain && _loadedMissionItems.count()) {
             // The last item might not be a waypoint we have to find it.
             for (int i = _loadedMissionItems.count() - 1; i > 0; i--) {
                 MissionItem* item = _loadedMissionItems[i];
                 const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, QGCMAVLink::VehicleClassGeneric, item->command());
                 if (uiInfo && uiInfo->specifiesCoordinate() && !uiInfo->isStandaloneCoordinate()) {
-                    if (_cameraCalc.distanceMode() == QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain) {
-                        // AltitudeFrameCalcAboveTerrain has AMSL alt in param 7
-                        alt = item->param7();
-                    } else {
-                        // AltitudeFrameTerrain has terrain frame relative alt in param 7. So we need terrain heights to calc AMSL.
-                        if (_rgPathHeightInfo.count()) {
-                            alt = item->param7() + _rgPathHeightInfo.last().heights.last();
-                        }
-                    }
+                    // AltitudeFrameCalcAboveTerrain has AMSL alt in param 7
+                    alt = item->param7();
                     break;
                 }
             }
-        } else {
-            if (_rgFlightPathCoordInfo.count() != 0 && _flightPathAltitudesAreAmsl()) {
-                alt = _rgFlightPathCoordInfo.last().coord.altitude();
-            }
+        } else if (!_rgFlightPathCoordInfo.isEmpty()) {
+            alt = _flightPathAmslAltitude(_rgFlightPathCoordInfo.count() - 1);
         }
         break;
     case QGroundControlQmlGlobal::AltitudeFrameMixed:
@@ -1461,28 +1343,4 @@ void TransectStyleComplexItem::applyNewAltitude(double newAltitude)
 bool TransectStyleComplexItem::usesAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrame altitudeFrame) const
 {
     return altitudeFrame == _cameraCalc.distanceMode();
-}
-
-double TransectStyleComplexItem::minAMSLAltitude(void) const
-{
-    // FIXME: What about terrain frame
-
-    if (_cameraCalc.distanceMode() == QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain) {
-        return _minAMSLAltitude;
-    } else {
-        return _cameraCalc.distanceToSurface()->rawValue().toDouble() +
-            (_cameraCalc.distanceMode() == QGroundControlQmlGlobal::AltitudeFrameRelative ? _missionController->plannedHomePosition().altitude() : 0);
-    }
-}
-
-double TransectStyleComplexItem::maxAMSLAltitude(void) const
-{
-    // FIXME: What about terrain frame
-
-    if (_cameraCalc.distanceMode() == QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain) {
-        return _maxAMSLAltitude;
-    } else {
-        return _cameraCalc.distanceToSurface()->rawValue().toDouble() +
-            (_cameraCalc.distanceMode() == QGroundControlQmlGlobal::AltitudeFrameRelative ? _missionController->plannedHomePosition().altitude() : 0);
-    }
 }

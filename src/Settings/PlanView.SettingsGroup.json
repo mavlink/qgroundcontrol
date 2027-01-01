@@ -75,6 +75,32 @@
             "max": 85,
             "default": 0,
             "label": "GeoMap camera tilt"
+        },
+        {
+            "name": "minimumTerrainClearance",
+            "shortDesc": "Parts of a mission which are closer to the ground than this are marked as low in the Plan View. A warning only: the plan can still be saved and uploaded.",
+            "type": "double",
+            "default": 20,
+            "units": "vertical m",
+            "min": 0,
+            "decimalPlaces": 0,
+            "label": "Minimum Terrain Clearance",
+            "keywords": "terrain, clearance, collision, height above ground"
+        },
+        {
+            "name": "terrainStatusShowProfile",
+            "shortDesc": "Terrain panel shows the terrain profile instead of the clearance to the terrain.",
+            "type": "bool",
+            "default": false,
+            "label": "Terrain panel shows the terrain profile"
+        },
+        {
+            "name": "terrainStatusHeight",
+            "shortDesc": "Height of the terrain panel, in heights of a line of text.",
+            "type": "double",
+            "min": 7,
+            "default": 7,
+            "label": "Terrain panel height"
         }
     ]
 }

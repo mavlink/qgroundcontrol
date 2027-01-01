@@ -227,6 +227,10 @@ void FlightPathGeometryTest::_highlightFlags()
     geometry.setPath(makePath({QGeoCoordinate(), kStart, second, third}), QVariantList{true, false, true, false});
     QCOMPARE(highlightsOf(), QList<float>({0.0f, 1.0f, 0.0f}));
 
+    // Two kinds of highlight
+    geometry.setPath(makePath({kStart, second, third}), QVariantList{1, 2, 0});
+    QCOMPARE(highlightsOf(), QList<float>({1.0f, 2.0f, 0.0f}));
+
     // Missing trailing flags and appended points are unhighlighted
     geometry.setPath(makePath({kStart, second}), QVariantList{true});
     geometry.appendPoint(third);

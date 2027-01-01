@@ -28,6 +28,7 @@
 #include "StructureScanComplexItem.h"
 #include "SurveyComplexItem.h"
 #include "TakeoffMissionItem.h"
+#include "TerrainProfile.h"
 #include "VTOLLandingComplexItem.h"
 #include "Vehicle.h"
 #include "VehicleSupports.h"
@@ -99,6 +100,11 @@ void MissionController::start(bool flyView)
 
     PlanElementController::start(flyView);
     _init();
+
+    if (!flyView && !_terrainProfile) {
+        _terrainProfile = new TerrainProfile(this, _controllerVehicle);
+        emit terrainProfileChanged();
+    }
 }
 
 void MissionController::_init(void)
@@ -1004,6 +1010,7 @@ FlightPathSegment* MissionController::_createFlightPathSegmentWorker(VisualItemP
     connect(segment, &FlightPathSegment::coord2AMSLAltChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
     connect(segment, &FlightPathSegment::amslTerrainHeightsChanged, this, &MissionController::recalcTerrainProfile, Qt::QueuedConnection);
     connect(segment, &FlightPathSegment::terrainCollisionChanged, this, &MissionController::recalcTerrainProfile, Qt::QueuedConnection);
+    connect(segment, &FlightPathSegment::terrainQueryPendingChanged, this, &MissionController::recalcTerrainProfile, Qt::QueuedConnection);
 
     return segment;
 }
@@ -1137,7 +1144,7 @@ void MissionController::_recalcFlightPathSegments(void)
 
                     lastSegmentVisualItemPair = VisualItemPair(lastFlyThroughVI, visualItem);
                     // A leg is flown in its destination item's frame (ArduPilot AC_WPNav)
-                    bool mavlinkTerrainFrame = simpleItem ? simpleItem->missionItem().frame() == MAV_FRAME_GLOBAL_TERRAIN_ALT : false;
+                    bool mavlinkTerrainFrame = simpleItem ? simpleItem->missionItem().frame() == MAV_FRAME_GLOBAL_TERRAIN_ALT : _isTerrainFrameItem(visualItem);
                     FlightPathSegment* segment = _addFlightPathSegment(oldSegmentTable, lastSegmentVisualItemPair, mavlinkTerrainFrame);
                     if (addDirectionArrow) {
                         _directionArrows.append(segment);
@@ -1409,8 +1416,6 @@ void MissionController::_recalcMissionFlightStatus()
 
     _flightStatusCalc.recalc(_visualItems, _settingsItem, _controllerVehicle, _managerVehicle, _appSettings, _planViewSettings, _missionStartsInVTOLMulticopterMode);
     _missionFlightStatus = _flightStatusCalc.status();
-    _minAMSLAltitude = _flightStatusCalc.minAMSLAltitude();
-    _maxAMSLAltitude = _flightStatusCalc.maxAMSLAltitude();
 
     emit missionMaxTelemetryChanged(_missionFlightStatus.maxTelemetryDistance);
     emit missionTotalDistanceChanged(_missionFlightStatus.totalDistance);
@@ -1422,8 +1427,6 @@ void MissionController::_recalcMissionFlightStatus()
     emit missionCruiseTimeChanged();
     emit batteryChangePointChanged(_missionFlightStatus.batteryChangePoint);
     emit batteriesRequiredChanged(_missionFlightStatus.batteriesRequired);
-    emit minAMSLAltitudeChanged(_minAMSLAltitude);
-    emit maxAMSLAltitudeChanged(_maxAMSLAltitude);
 
     _updateTimer.start(UPDATE_TIMEOUT);
 
@@ -1623,8 +1626,8 @@ void MissionController::_initVisualItem(VisualMissionItem* visualItem)
         if (complexItem) {
             connect(complexItem, &ComplexMissionItem::complexDistanceChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
             connect(complexItem, &ComplexMissionItem::greatestDistanceToChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-            connect(complexItem, &ComplexMissionItem::minAMSLAltitudeChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-            connect(complexItem, &ComplexMissionItem::maxAMSLAltitudeChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+            connect(complexItem, &ComplexMissionItem::amslEntryAltChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+            connect(complexItem, &ComplexMissionItem::amslExitAltChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
             connect(complexItem, &ComplexMissionItem::isIncompleteChanged, this, &MissionController::_recalcFlightPathSegmentsSignal, Qt::QueuedConnection);
             // A spline leaving the item follows its last generated leg and exit hold time, which can change without
             // moving the exit coordinate

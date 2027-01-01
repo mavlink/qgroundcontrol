@@ -1,0 +1,101 @@
+{
+    "fileType": "Plan",
+    "geoFence": {
+        "circles": [],
+        "polygons": [],
+        "version": 2
+    },
+    "groundStation": "QGroundControl",
+    "mission": {
+        "cruiseSpeed": 15,
+        "firmwareType": 12,
+        "globalPlanAltitudeMode": 0,
+        "hoverSpeed": 10,
+        "items": [
+            {
+                "AMSLAltAboveTerrain": null,
+                "Altitude": 60,
+                "AltitudeMode": 1,
+                "autoContinue": true,
+                "command": 22,
+                "doJumpId": 1,
+                "frame": 3,
+                "params": [
+                    0,
+                    0,
+                    0,
+                    null,
+                    36.9845,
+                    -110.089,
+                    60
+                ],
+                "type": "SimpleItem"
+            },
+            {
+                "CameraCalc": {
+                    "AdjustedFootprintFrontal": 50,
+                    "AdjustedFootprintSide": 40,
+                    "CameraName": "Manual (no camera specs)",
+                    "DistanceMode": 5,
+                    "DistanceToSurface": 60,
+                    "version": 2
+                },
+                "EntranceAltitude": 190,
+                "GimbalPitch": 0,
+                "Layers": 3,
+                "ScanBottomAlt": 30,
+                "StartFromTop": false,
+                "StructureHeight": 180,
+                "complexItemType": "StructureScan",
+                "polygon": [
+                    [
+                        36.9814,
+                        -110.0884
+                    ],
+                    [
+                        36.9814,
+                        -110.0842
+                    ],
+                    [
+                        36.9788,
+                        -110.0842
+                    ],
+                    [
+                        36.9788,
+                        -110.0884
+                    ]
+                ],
+                "type": "ComplexItem",
+                "version": 3
+            },
+            {
+                "autoContinue": true,
+                "command": 20,
+                "doJumpId": 100,
+                "frame": 2,
+                "params": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                ],
+                "type": "SimpleItem"
+            }
+        ],
+        "plannedHomePosition": [
+            36.9845,
+            -110.089,
+            1585.03
+        ],
+        "vehicleType": 2,
+        "version": 2
+    },
+    "rallyPoints": {
+        "points": [],
+        "version": 2
+    },
+    "version": 1
+}

@@ -26,6 +26,7 @@
 #include "QGCLoggingCategory.h"
 #include "SurfaceAnalysis.h"
 #include "SurfaceModel.h"
+#include "TerrainClearance.h"
 #include "TerrariumTileFetcher.h"
 #include "TileImageSource.h"
 
@@ -338,7 +339,7 @@ double SurfacePatchModel::terrainDataHeightAt(const QGeoCoordinate& coordinate) 
     return _heightField->heightAt(TileMath::geoToWorld(coordinate));
 }
 
-bool SurfacePatchModel::segmentBelowTerrain(const QGeoCoordinate& from, const QGeoCoordinate& to, double ignoreStartMeters, double ignoreEndMeters) const
+bool SurfacePatchModel::segmentBelowTerrain(const QGeoCoordinate& from, const QGeoCoordinate& to, bool ignoreStart, bool ignoreEnd) const
 {
     if (!_heightField || !from.isValid() || !to.isValid() || std::isnan(from.altitude()) || std::isnan(to.altitude())) {
         return false;
@@ -349,18 +350,19 @@ bool SurfacePatchModel::segmentBelowTerrain(const QGeoCoordinate& from, const QG
     const QPointF fromWorld = TileMath::geoToWorld(from);
     QPointF toWorld = TileMath::geoToWorld(to);
     toWorld.setX(TileMath::unwrapWorldX(toWorld.x(), fromWorld.x()));
+    TerrainClearance::Leg leg{
+        .length = distance,
+        .checkMinimum = false,
+        .hitIgnoreBegin = ignoreStart ? TerrainClearance::kHitIgnoreMeters : 0,
+        .hitIgnoreEnd = ignoreEnd ? TerrainClearance::kHitIgnoreMeters : 0};
+    leg.samples.reserve(steps + 1);
     for (int i = 0; i <= steps; i++) {
         const double fraction = static_cast<double>(i) / steps;
-        const double along = distance * fraction;
-        if ((along < ignoreStartMeters) || (along > (distance - ignoreEndMeters))) {
-            continue;
-        }
-        const double altitude = from.altitude() + ((to.altitude() - from.altitude()) * fraction);
-        if (_heightField->heightAt(fromWorld + ((toWorld - fromWorld) * fraction)) > altitude) {
-            return true;
-        }
+        leg.samples.append({.distance = distance * fraction,
+                            .flightAlt = std::lerp(from.altitude(), to.altitude(), fraction),
+                            .terrainAlt = _heightField->heightAt(fromWorld + ((toWorld - fromWorld) * fraction))});
     }
-    return false;
+    return !TerrainClearance::evaluate({leg}, 0).places.isEmpty();
 }
 
 double SurfacePatchModel::_surfaceHeightAt(const QPointF& world) const

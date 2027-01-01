@@ -8,6 +8,7 @@
 #include "MissionSettingsItem.h"
 #include "QmlObjectListModel.h"
 #include "SimpleMissionItem.h"
+#include "TerrainElevation.h"
 #include "TerrainTest.h"
 #include "TestFixtures.h"
 #include "UnitTestCoords.h"
@@ -146,6 +147,27 @@ void MissionControllerFlightPathTest::_itemBelowTerrainIsFlaggedAsCollision()
         QTRY_COMPARE_WITH_TIMEOUT(waypoints[i]->terrainAltitude(), terrain, TestTimeout::longMs());
         QTRY_COMPARE_WITH_TIMEOUT(waypoints[i]->terrainCollision(), heightsAboveTerrain[i] < 0.0, TestTimeout::longMs());
     }
+}
+
+void MissionControllerFlightPathTest::_movedLegIgnoresItsEarlierTerrain()
+{
+    const QGeoCoordinate hill = TerrainTest::hillRegion().center();
+    const QGeoCoordinate from = hill.atDistanceAndAzimuth(1000, 270);
+    const QGeoCoordinate beyondHill = hill.atDistanceAndAzimuth(1000, 90);
+    const QGeoCoordinate beforeHill = hill.atDistanceAndAzimuth(700, 270);
+    // With the tiles loaded the first request is answered before the one for the moved leg is sent
+    QTRY_VERIFY_WITH_TIMEOUT(TerrainElevation::instance()->heightsIfLoaded({from, hill, beyondHill}).has_value(), TestTimeout::longMs());
+
+    FlightPathSegment segment(FlightPathSegment::SegmentTypeGeneric, from, 100, beyondHill, 100, true /* queryTerrainData */, nullptr);
+    const QSignalSpy collisionSpy(&segment, &FlightPathSegment::terrainCollisionChanged);
+    segment.setCoordinate2(beforeHill);
+    QVERIFY(segment.terrainQueryPending());
+    QTRY_VERIFY_WITH_TIMEOUT(!segment.terrainQueryPending() && !segment.amslTerrainHeights().isEmpty(), TestTimeout::longMs());
+    QCOMPARE(collisionSpy.count(), 0);
+    QCOMPARE_LT(segment.amslTerrainHeights().count() * segment.distanceBetween(), 400.);
+
+    segment.setCoordinate2(beyondHill);
+    QTRY_VERIFY_WITH_TIMEOUT(segment.terrainCollision(), TestTimeout::longMs());
 }
 
 void MissionControllerFlightPathTest::_testSegmentMidpointIsHalfwayAlongTheLeg_data()

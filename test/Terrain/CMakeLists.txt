@@ -15,10 +15,20 @@ qt_add_resources(
     QGCUnitTests "TerrainTest_res"
     PREFIX "/unittest"
     FILES
+        TerrainTile_13_1590_3188.png
+        TerrainTile_13_1590_3189.png
+        TerrainTile_13_1591_3188.png
+        TerrainTile_13_1591_3189.png
         TerrainTile_13_558_3635.png
 )
 
-add_qgc_test_suites(TerrainDataMonitorTest LIGHTWEIGHT TerrainTileTest LABELS Unit Terrain)
+add_qgc_test_suites(
+    TerrainDataMonitorTest
+    LIGHTWEIGHT
+        TerrainClearanceTest
+        TerrainTileTest
+    LABELS Unit Terrain
+)
 add_qgc_test_suites(
     TerrainElevationTest
     TerrainTileLoaderTest

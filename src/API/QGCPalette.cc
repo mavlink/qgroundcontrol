@@ -70,6 +70,10 @@ void QGCPalette::_buildMap()
     DECLARE_QGC_COLOR(toolStripHoverColor,  "#585858", "#9D9D9D", "#585858", "#585d83")
     DECLARE_QGC_COLOR(toolbarBackground,    "#00ffffff", "#00ffffff", "#00222222", "#00222222")
     DECLARE_QGC_COLOR(modifiedParamValue,   "#bf7539", "#bf7539", "#de8500", "#de8500")
+    DECLARE_QGC_COLOR(terrainClearanceHit,         "#b52b2b", "#b52b2b", "#f32836", "#f32836")
+    DECLARE_QGC_COLOR(terrainClearanceLow,         "#bf7539", "#bf7539", "#de8500", "#de8500")
+    DECLARE_QGC_COLOR(terrainClearanceUnchecked,   "#808080", "#808080", "#bfbfbf", "#bfbfbf")
+    DECLARE_QGC_COLOR(terrainClearanceGround,      "#b3b6bc", "#b3b6bc", "#4c5057", "#4c5057")
 
     // Colors not affecting by theming
     //                                                      Disabled     Enabled
@@ -83,6 +87,9 @@ void QGCPalette::_buildMap()
     DECLARE_QGC_SINGLE_COLOR(mapWidgetBorderLight,          "#ffffff")
     DECLARE_QGC_SINGLE_COLOR(mapWidgetBorderDark,           "#000000")
     DECLARE_QGC_SINGLE_COLOR(mapMissionTrajectory,          "#ffa000")
+    // Must stand out from mapMissionTrajectory, which they are drawn on
+    DECLARE_QGC_SINGLE_COLOR(mapTerrainClearanceHit,        "#ff0000")
+    DECLARE_QGC_SINGLE_COLOR(mapTerrainClearanceLow,        "#ffff00")
     DECLARE_QGC_SINGLE_COLOR(surveyPolygonInterior,         "green")
     DECLARE_QGC_SINGLE_COLOR(surveyPolygonTerrainCollision, "red")
     // Badge fills sized for indicatorText (white) at >= 4.5:1 contrast in either theme

@@ -38,6 +38,8 @@ private slots:
     void _testSplitConcaveCameraShots();
     void _testSplitConcaveSaveLoad();
     void _testSplitConcaveLegacyLoad();
+    void _speedChangeKeepsLoadedItems_data();
+    void _speedChangeKeepsLoadedItems();
     void _testConditionGateFirmwareSupport();
 
 private:

@@ -31,6 +31,8 @@ Item {
     property bool interactive: false   ///< The current item can be edited by dragging its markers
     property bool pickable: true       ///< The markers take clicks; false lets them through to the map
     property var mapView               ///< GeoMapView for the polygon tools of the items edited by an area
+    /// The area of a pattern turns red when any of it hits the terrain. False where the stretches which do are marked.
+    property bool areaShowsTerrainCollision: true
 
     /// Screen distance within which waypoint markers are grouped: a small marker's radius. 0 while no waypoint
     /// marker is loaded.
@@ -229,6 +231,9 @@ Item {
                 }
                 if (visual.hasOwnProperty("mapView")) {
                     visual.mapView = Qt.binding(() => root.mapView)
+                }
+                if (visual.hasOwnProperty("areaShowsTerrainCollision")) {
+                    visual.areaShowsTerrainCollision = Qt.binding(() => root.areaShowsTerrainCollision)
                 }
                 if (visual.hasOwnProperty("collapsed")) {
                     root._trackMarkerSize()

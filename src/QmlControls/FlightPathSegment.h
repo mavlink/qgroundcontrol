@@ -6,6 +6,7 @@
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/qqmlintegration.h>
 
+#include "TerrainClearance.h"
 #include "TerrainRequest.h"
 
 // Important Note: The altitudes in the coordinates must be AMSL
@@ -80,6 +81,16 @@ public:
     /// while unknown). A leg straight up or down is halved by altitude. Invalid when the leg has no valid ends.
     [[nodiscard]] Q_INVOKABLE QGeoCoordinate midpoint() const;
 
+    /// Point `distance` meters along the leg, on the curve of a spline leg. Has no altitude. Invalid when the leg has no
+    /// valid ends.
+    [[nodiscard]] QGeoCoordinate coordinateAtDistance(double distance) const;
+
+    /// The leg as it is flown over the terrain, with what is checked on a leg of `type`. It begins at 0.
+    [[nodiscard]] TerrainClearance::Leg clearanceLeg(SegmentType type) const;
+
+    /// The terrain under the leg as it is now has been asked for, or is about to be, and the answer isn't there yet
+    [[nodiscard]] bool terrainQueryPending() const { return _terrainQueryPending; }
+
     /// How far through the leg `distance` meters is, from 0 to 1. A spline's samples are evenly spaced in the curve's
     /// own parameter rather than in distance, so on a spline leg this is the position among the samples; on a
     /// straight leg it is the fraction of the leg's length.
@@ -109,6 +120,7 @@ signals:
     void totalDistanceChanged(double totalDistance);
     void terrainCollisionChanged(bool terrainCollision);
     void splinePathChanged(void);
+    void terrainQueryPendingChanged(void);
 
 private slots:
     void _sendTerrainPathQuery(void);
@@ -118,6 +130,11 @@ private slots:
     void _updateTerrainCollision(void);
 
 private:
+    void _scheduleTerrainPathQuery();
+    void _setTerrainQueryPending(bool pending);
+    /// From the begin of the leg to its end: at every terrain sample, or without terrain heights at the points its
+    /// altitude is known from
+    QList<TerrainClearance::Sample> _clearanceSamples() const;
     void _terrainHeightsReceived(bool success, double distanceBetween, const QList<double>& heights);
     /// Coordinates at even spacing along the spline for a terrain query, matching the path query spacing
     QList<QGeoCoordinate> _splineTerrainQueryCoords(double& distanceBetween) const;
@@ -140,6 +157,7 @@ private:
     double _coord2AMSLAlt = qQNaN();
     bool _queryTerrainData;
     bool _terrainCollision = false;
+    bool _terrainQueryPending = false;
     QTimer _delayedTerrainPathQueryTimer;
     TerrainRequest _terrainRequest;
     QVariantList _amslTerrainHeights;
@@ -149,7 +167,6 @@ private:
     QVariantList _splinePath;
     QList<double> _splineSampleDistances;
 
-    static constexpr double _collisionIgnoreMeters = 10;  // Distance to ignore for takeoff/land segments
     static constexpr int _minSplineSampleCount = 20;
     static constexpr int _maxSplineSampleCount = 400;
     static constexpr double _splineSampleSpacingMeters = 100;  ///< Target spacing between samples on long legs

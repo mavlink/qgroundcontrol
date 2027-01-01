@@ -288,6 +288,8 @@ void PlanComplexItemUITest::_testGeoMapSurveyTransectsFollowTheTerrainTheVehicle
     // above the terrain taken as an altitude
     QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"));
     QVERIFY(missionPath);
+    QVERIFY2(waitForCondition([&] { return missionPath->property("_hasTerrainLeg").toBool(); }, TestTimeout::mediumMs(), QStringLiteral("leg into the survey over the terrain")),
+             "The way to a terrain frame survey does not follow the terrain");
     const QGeoCoordinate entry = survey->entryCoordinate();
     const auto entryHeightAboveTerrain = [&] {
         const QVariantList points = missionPath->property("_routePoints").toList();

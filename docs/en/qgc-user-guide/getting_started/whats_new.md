@@ -84,6 +84,14 @@ See [Flight Status Badges](../fly_view/fly_view_toolbar.md#flight-status-badges)
 
 ## Plan View
 
+### Terrain Clearance
+
+The terrain panel now shows how close the mission gets to the ground, and where.
+It names the places where the mission hits the terrain or is under a minimum clearance, 20 m by default, and takes you there with a click.
+The same parts of the flight path are colored on the map, and the button that opens the panel shows a warning while it is closed.
+You can zoom in on the chart, point at it to mark a place on the map, and switch to the height above sea level.
+See [Terrain Clearance](../plan_view/plan_view.md#terrain_clearance) for details.
+
 ### Elapsed Time and Cumulative Distance
 
 The mission statistics now show the estimated time and the distance flown from the start of the mission to the selected waypoint.

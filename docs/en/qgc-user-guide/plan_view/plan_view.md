@@ -21,7 +21,7 @@ The main elements of the UI are:
 - **[Plan Tools](#plan_tools):** A vertical tool strip on the left side of the map used to add mission items (Takeoff, Waypoint, Pattern, ROI, Return/Land) and toggle the stats panel.
 - **[Plan Editor Panel](#plan_editor_panel):** A tabbed panel on the right side with **Plan**, **Mission**, **Fence**, and **Rally** tabs containing the plan settings and the mission item, GeoFence, and rally point editors.
   The selected tab also sets what is edited on the map.
-- **Mission Stats / Terrain Panel:** A panel at the bottom of the map that can toggle between a terrain altitude profile chart (height AMSL vs. distance) and mission statistics (selected waypoint info, total distance, max telemetry distance, estimated flight time, and battery info).
+- **Mission Stats / Terrain Panel:** A panel at the bottom of the map that can toggle between a chart of the mission's clearance to the terrain and mission statistics (selected waypoint info, total distance, max telemetry distance, estimated flight time, and battery info).
 
 ## Planning a Mission {#plan_mission}
 
@@ -84,6 +84,7 @@ Adds a return or land command to the mission. The label varies by vehicle type:
 ### Stats
 
 Toggles the [Mission Stats / Terrain panel](#stats_terrain) at the bottom of the map. Only visible when that panel is currently hidden.
+The button shows a warning sign when the mission hits the terrain or gets closer to it than the minimum clearance.
 
 ## File Operations {#file}
 
@@ -202,10 +203,46 @@ When a rally point is selected, its position and altitude fields are shown in th
 
 A panel at the bottom of the map provides two toggleable views:
 
-- **Terrain Profile** — A chart showing height AMSL vs. distance from start across the mission.
+- **Terrain** — Shows how close the mission gets to the ground, and where. See [Terrain Clearance](#terrain_clearance).
 - **Mission Statistics** — Displays details for the selected waypoint (altitude difference, azimuth, distance to previous waypoint, cumulative distance and elapsed time from the start of the mission, gradient, heading) and for the total mission (distance, max telemetry distance, estimated flight time). The number of batteries required is also shown in custom builds that provide battery data for the vehicle.
 
-Toggle buttons on the left side of the panel let you switch between the terrain profile and mission statistics views, or collapse the panel entirely.
+Toggle buttons on the left side of the panel let you switch between the terrain and mission statistics views, or collapse the panel entirely.
+
+### Terrain Clearance {#terrain_clearance}
+
+The terrain chart has two views of the mission against the distance from its start:
+
+- **Clearance** — Height above the ground. The dashed line is the minimum clearance. Parts which are far above it are drawn as a dotted line along the top edge.
+- **Profile** — Height above sea level, with the terrain below the path.
+
+A survey or other pattern shows as a named green bar below the chart, over the stretch it takes.
+
+The line above the chart sums up the result, with the worst place first:
+
+- **Hit** (red) — The path is at or below the ground.
+- **Low** (orange in the chart, yellow on the map) — The path is closer to the ground than the minimum clearance. The minimum is 20 m unless you change **Minimum Terrain Clearance** in the [Plan View settings](../settings_view/plan_view.md).
+- **Terrain missing** (hatched) — There is no terrain data, so the clearance is not known.
+
+Click a result to go to that place in the chart and on the map. Click it again to go to the next one.
+The warnings only inform you: the plan can still be saved and uploaded.
+
+In the chart you can:
+
+- Point at the chart, or drag on a touch screen, to see the values at a place and mark it on the map.
+- Click the chart or the row of waypoint numbers to select the nearest waypoint.
+- Zoom with the mouse wheel or by pinching. A button above the chart shows the whole mission again.
+- Drag a zoomed chart to scroll it, with two fingers on a touch screen.
+- Drag the handle at the top of the panel to make it taller.
+
+Keep these limits in mind when you judge the clearance:
+
+- Only the ground directly below the path is checked, not slopes to the side.
+- Trees, buildings and power lines may not be in the terrain data.
+- Terrain heights are sampled at intervals, so something narrow can be missed.
+- Altitudes relative to home depend on the planned home altitude. If you launch from a place 20 m lower, the whole path relative to home is 20 m lower as well.
+- Takeoff and landing are only checked for hits, and not within 10 m of the place where the vehicle takes off or lands.
+- The flight back to the launch point at the end of a mission is not checked, because the vehicle chooses that path.
+- Rovers and submarines only get the profile, without any check.
 
 ## Troubleshooting
 

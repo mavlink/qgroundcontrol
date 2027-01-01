@@ -57,6 +57,9 @@ qgc_add_qml_module(
         StructureScanEditor.qml
         SurveyItemEditor.qml
         TerrainStatus.qml
+        TerrainStatusHeadline.qml
+        TerrainStatusLogic.js
+        TerrainStatusWaypointRow.qml
         TransectStyleComplexItemEditor.qml
         TransectStyleComplexItemStats.qml
         TransectStyleComplexItemTerrainFollow.qml

@@ -4,10 +4,13 @@
     "groups": [
         {
             "heading": "General",
-            "keywords": ["mission altitude", "default altitude", "vtol transition", "condition gate", "takeoff", "landing pattern", "waypoint"],
+            "keywords": ["mission altitude", "default altitude", "vtol transition", "condition gate", "takeoff", "landing pattern", "waypoint", "terrain clearance"],
             "controls": [
                 {
                     "setting": "appSettings.defaultMissionItemAltitude"
+                },
+                {
+                    "setting": "planViewSettings.minimumTerrainClearance"
                 },
                 {
                     "setting": "planViewSettings.vtolTransitionDistance"

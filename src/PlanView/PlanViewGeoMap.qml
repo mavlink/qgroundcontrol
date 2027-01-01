@@ -29,6 +29,9 @@ GeoMapView {
     property real fenceOpacity: 1                              ///< Dims the fence while another layer is edited
     property bool fenceInteractive: false                      ///< The selected fence can be edited on the map
 
+    /// Place on the mission which the terrain panel's cursor is at, invalid without one
+    property var terrainCursorCoordinate: QtPositioning.coordinate()
+
     /// How long the camera mode and tilt must be unchanged before they are saved. They change every frame of a gesture
     /// or animation; the delay matches the one for the shared map position, zoom and heading.
     readonly property int cameraViewSaveDelayMs: 1000
@@ -40,6 +43,7 @@ GeoMapView {
     readonly property bool _missionPickable: missionInteractive && !tracingMissionItemArea
 
     readonly property var _missionController: planMasterController ? planMasterController.missionController : null
+    readonly property var _terrainProfile: _missionController ? _missionController.terrainProfile : null
     readonly property var _rallyPointController: planMasterController ? planMasterController.rallyPointController : null
     readonly property var _geoFenceController: planMasterController ? planMasterController.geoFenceController : null
     readonly property var _planViewSettings: QGroundControl.settingsManager.planViewSettings
@@ -179,7 +183,62 @@ GeoMapView {
         missionController: root._missionController
         vehicle: root.planMasterController ? root.planMasterController.controllerVehicle : null
         plannedHomePosition: root._plannedHomePosition
+        terrainProfile: root._terrainProfile
+        lowColor: QGroundControl.globalPalette.mapTerrainClearanceLow
         opacity: root.missionOpacity
+    }
+
+    // The same for the legs inside surveys and other patterns, which draw them without colors
+    GeoMapPathRibbon {
+        objectName: "planView_patternLowPath"
+        scene: root.scene
+        surfaceModel: root.surfaceModel
+        coordinates: root._terrainProfile ? root._terrainProfile.patternLowPath : []
+        lineWidth: ScreenTools.defaultFontPixelHeight / 3
+        lineColor: QGroundControl.globalPalette.mapTerrainClearanceLow
+        node3DOpacity: root.missionOpacity
+    }
+
+    GeoMapPathRibbon {
+        objectName: "planView_patternHitPath"
+        scene: root.scene
+        surfaceModel: root.surfaceModel
+        coordinates: root._terrainProfile ? root._terrainProfile.patternHitPath : []
+        lineWidth: ScreenTools.defaultFontPixelHeight / 3
+        lineColor: QGroundControl.globalPalette.mapTerrainClearanceHit
+        throughTerrain: true
+        node3DOpacity: root.missionOpacity
+    }
+
+    GeoMapItem {
+        objectName: "planView_terrainCursor"
+        scene: root.scene
+        surfaceModel: root.surfaceModel
+        altitudeMode: GeoMapItem.Absolute
+        crossfade3D: false
+        coordinate: root.terrainCursorCoordinate
+        width: ScreenTools.defaultFontPixelHeight
+        height: width
+        anchorPoint: Qt.point(width / 2, height / 2)
+        visible: root.terrainCursorCoordinate.isValid
+        z: 1
+
+        Rectangle {
+            anchors.fill: parent
+            radius: width / 2
+            color: "transparent"
+            border.color: "black"
+            border.width: ScreenTools.defaultFontPixelHeight / 4
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 1
+                radius: width / 2
+                color: "transparent"
+                border.color: "white"
+                border.width: parent.border.width - 2
+            }
+        }
     }
 
     // Under the mission item markers, so that on a short leg the markers at its ends still take their clicks and drags
@@ -202,6 +261,7 @@ GeoMapView {
         interactive: root.missionInteractive
         pickable: root._missionPickable
         mapView: root
+        areaShowsTerrainCollision: false
         onItemClicked: (item) => root.itemSelected(item.sequenceNumber)
         // Dragging only moves the item horizontally: its altitude is kept apart from its coordinate
         onItemDragged: (item, coordinate) => item.coordinate = QtPositioning.coordinate(coordinate.latitude, coordinate.longitude)

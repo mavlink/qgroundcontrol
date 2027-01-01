@@ -30,8 +30,6 @@ public:
     Q_PROPERTY(double      complexDistance  READ complexDistance  NOTIFY complexDistanceChanged)
     Q_PROPERTY(QStringList presetNames      READ presetNames      NOTIFY presetNamesChanged)
     Q_PROPERTY(bool        isIncomplete     READ isIncomplete     NOTIFY isIncompleteChanged)
-    Q_PROPERTY(double      minAMSLAltitude  READ minAMSLAltitude  NOTIFY minAMSLAltitudeChanged)  ///< Minimum altitude of all coordinates in item
-    Q_PROPERTY(double      maxAMSLAltitude  READ maxAMSLAltitude  NOTIFY maxAMSLAltitudeChanged)  ///< Maximum altitude of all coordinates in item
     Q_PROPERTY(bool        terrainCollision READ terrainCollision NOTIFY terrainCollisionChanged)
     // clang-format on
 
@@ -41,12 +39,6 @@ public:
 
     /// @return true: This complex item is colliding with terrain
     virtual bool terrainCollision(void) const { return _cTerrainCollisionSegments != 0; }
-
-    /// @return Minimum altitude for the items within this complex items.
-    virtual double minAMSLAltitude(void) const = 0;
-
-    /// @return Maximum altitude for the items within this complex items.
-    virtual double maxAMSLAltitude(void) const = 0;
 
     /// @return The distance covered the complex mission item in meters.
     /// Signals complexDistanceChanged
@@ -112,8 +104,6 @@ signals:
     void greatestDistanceToChanged(void);
     void presetNamesChanged(void);
     void isIncompleteChanged(void);
-    void minAMSLAltitudeChanged(void);
-    void maxAMSLAltitudeChanged(void);
     void terrainCollisionChanged(bool terrainCollision);
 
 protected slots:

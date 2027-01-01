@@ -17,8 +17,6 @@ ComplexMissionItem::ComplexMissionItem(PlanMasterController* masterController, b
 {
     connect(_missionController, &MissionController::plannedHomePositionChanged, this, &ComplexMissionItem::_amslEntryAltChanged);
     connect(_missionController, &MissionController::plannedHomePositionChanged, this, &ComplexMissionItem::_amslExitAltChanged);
-    connect(_missionController, &MissionController::plannedHomePositionChanged, this, &ComplexMissionItem::minAMSLAltitudeChanged);
-    connect(_missionController, &MissionController::plannedHomePositionChanged, this, &ComplexMissionItem::maxAMSLAltitudeChanged);
 }
 
 const ComplexMissionItem& ComplexMissionItem::operator=(const ComplexMissionItem& other)
@@ -115,6 +113,7 @@ void ComplexMissionItem::_appendFlightPathSegment(FlightPathSegment::SegmentType
     connect(segment, &FlightPathSegment::terrainCollisionChanged, this, &ComplexMissionItem::_segmentTerrainCollisionChanged);
     connect(segment, &FlightPathSegment::terrainCollisionChanged, _missionController, &MissionController::recalcTerrainProfile, Qt::QueuedConnection);
     connect(segment, &FlightPathSegment::amslTerrainHeightsChanged, _missionController, &MissionController::recalcTerrainProfile, Qt::QueuedConnection);
+    connect(segment, &FlightPathSegment::terrainQueryPendingChanged, _missionController, &MissionController::recalcTerrainProfile, Qt::QueuedConnection);
 
     // Signals may have been emitted in contructor so we need to deal with that now since they were missed
 

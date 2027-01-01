@@ -66,8 +66,6 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
     lastFlyThroughVI->setDistance(0);
     lastFlyThroughVI->setDistanceFromStart(0);
 
-    _minAMSLAltitude = _maxAMSLAltitude = qQNaN();
-
     reset(controllerVehicle, managerVehicle, missionStartsInVTOLMulticopterMode);
 
     bool linkStartToHome = false;
@@ -145,19 +143,6 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
             }
 
             if (item->specifiesCoordinate()) {
-                // Keep track of the min/max AMSL altitude for the entire mission
-                if (simpleItem) {
-                    double amslAltitude = item->amslEntryAlt();
-                    _minAMSLAltitude = std::fmin(_minAMSLAltitude, amslAltitude);
-                    _maxAMSLAltitude = std::fmax(_maxAMSLAltitude, amslAltitude);
-                } else {
-                    // Complex item
-                    double complexMinAMSLAltitude = complexItem->minAMSLAltitude();
-                    double complexMaxAMSLAltitude = complexItem->maxAMSLAltitude();
-                    _minAMSLAltitude = std::fmin(_minAMSLAltitude, complexMinAMSLAltitude);
-                    _maxAMSLAltitude = std::fmax(_maxAMSLAltitude, complexMaxAMSLAltitude);
-                }
-
                 if (!item->isStandaloneCoordinate()) {
                     firstCoordinateItem = false;
 
@@ -311,12 +296,6 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
 
     if (_status.mAhBattery != 0 && _status.batteryChangePoint == -1) {
         _status.batteryChangePoint = 0;
-    }
-
-    if (linkStartToHome) {
-        // Home position is taken into account for min/max values
-        _minAMSLAltitude = std::fmin(_minAMSLAltitude, settingsItem->plannedHomePositionAltitude()->rawValue().toDouble());
-        _maxAMSLAltitude = std::fmax(_maxAMSLAltitude, settingsItem->plannedHomePositionAltitude()->rawValue().toDouble());
     }
 
     // Walk the list flagging the items that are below the terrain

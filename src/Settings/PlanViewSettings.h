@@ -21,4 +21,7 @@ public:
     DEFINE_SETTINGFACT(vtolTransitionDistance)
     DEFINE_SETTINGFACT(geoMapCameraMode)
     DEFINE_SETTINGFACT(geoMapCameraTilt)
+    DEFINE_SETTINGFACT(minimumTerrainClearance)
+    DEFINE_SETTINGFACT(terrainStatusShowProfile)
+    DEFINE_SETTINGFACT(terrainStatusHeight)
 };

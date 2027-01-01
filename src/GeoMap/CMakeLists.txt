@@ -135,6 +135,7 @@ target_link_libraries(
         QGCGeoMath
     PRIVATE
         QGCLogging
+        QGCTerrain
         earcut_hpp::earcut_hpp
 )
 

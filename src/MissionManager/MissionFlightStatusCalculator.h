@@ -28,8 +28,6 @@ public:
                 PlanViewSettings* planViewSettings, bool missionStartsInVTOLMulticopterMode);
 
     const MissionFlightStatus_t& status() const { return _status; }
-    double minAMSLAltitude() const { return _minAMSLAltitude; }
-    double maxAMSLAltitude() const { return _maxAMSLAltitude; }
 
     static void calcPrevWaypointValues(VisualMissionItem* currentItem, VisualMissionItem* prevItem, double* azimuth, double* distance, double* altDifference);
     /// Heading the vehicle arrives at currentItem with, coming from prevItem
@@ -43,6 +41,4 @@ private:
     void _addTimeDistance(Vehicle* controllerVehicle, bool vtolInHover, double hoverTime, double cruiseTime, double extraTime, double distance, int seqNum);
 
     MissionFlightStatus_t _status{};
-    double _minAMSLAltitude = 0;
-    double _maxAMSLAltitude = 0;
 };

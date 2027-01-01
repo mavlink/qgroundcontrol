@@ -97,6 +97,13 @@ QByteArray _syntheticTerrariumTileData(int x, int y, int zoom)
     return data;
 }
 
+/// The published terrain tile bundled with the tests, empty for a tile which isn't
+QByteArray _publishedTerrariumTileData(int x, int y, int zoom)
+{
+    QFile file(QStringLiteral(":/unittest/TerrainTile_%1_%2_%3.png").arg(zoom).arg(x).arg(y));
+    return file.open(QFile::ReadOnly) ? file.readAll() : QByteArray();
+}
+
 }  // namespace
 
 namespace UnitTestTileGenerator {
@@ -129,7 +136,8 @@ QGCCacheTile* generateTile(const QString& hash)
             qCWarning(UnitTestTileGeneratorLog) << "Internal error: unparsable x/y/zoom in tile hash" << hash;
             return nullptr;
         }
-        return new QGCCacheTile(hash, _syntheticTerrariumTileData(x, y, zoom), QStringLiteral("png"), type);
+        const QByteArray published = _publishedTerrariumTileData(x, y, zoom);
+        return new QGCCacheTile(hash, published.isEmpty() ? _syntheticTerrariumTileData(x, y, zoom) : published, QStringLiteral("png"), type);
     }
 
     return new QGCCacheTile(hash, syntheticImageTileData(), QStringLiteral("png"), type);

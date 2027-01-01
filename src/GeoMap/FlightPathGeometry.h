@@ -30,8 +30,8 @@ Q_MOC_INCLUDE("GeoScene.h")
 /// directions of the segments into and out of the point (normal and tangent
 /// slots; the same at an end of a line), a side flag (texcoord0.x, -1 left /
 /// +1 right, 0 for a pair without width at a break in the path) and a
-/// highlight flag (texcoord0.y, 0 or 1, for the fragment shader's highlight
-/// color); the ribbon has zero width until a vertex shader expands each
+/// highlight (texcoord0.y: 0, or 1 or 2 for the fragment shader's first or
+/// second highlight color); the ribbon has zero width until a vertex shader expands each
 /// vertex across the view (billboarding), keeping the width constant in
 /// screen pixels for any segment orientation, including straight vertical
 /// climbs, and through a bend as it is seen.
@@ -97,8 +97,9 @@ public:
     int pointCount() const { return static_cast<int>(_points.size()) - (2 * _breakCount); }
 
     /// Replace the whole path (QGeoCoordinate variants, TrajectoryPoints::list() format).
-    /// highlights[i] (bool) highlights point i; missing entries are false. A
-    /// segment between differently highlighted points blends along its length.
+    /// highlights[i] is the highlight of point i: 0 (or false) for none, 1 (or
+    /// true) or 2; missing entries are 0. A segment between differently
+    /// highlighted points blends along its length.
     /// An invalid coordinate between two points breaks the ribbon there: nothing
     /// is drawn from the point before it to the one after it.
     Q_INVOKABLE void setPath(const QVariantList& coordinates, const QVariantList& highlights = QVariantList());
@@ -125,7 +126,7 @@ private:
     std::pair<QVector3D, QVector3D> _directionsAt(qsizetype index) const;
     void _writeVertexPair(qsizetype index);
     void _growBounds(const QVector3D& position);
-    void _appendPoint(const QGeoCoordinate& coordinate, bool highlight, bool collapsed);
+    void _appendPoint(const QGeoCoordinate& coordinate, int highlight, bool collapsed);
 
     GeoScene* _scene = nullptr;
     QGeoCoordinate _anchorOverride;
@@ -133,7 +134,7 @@ private:
     /// One vertex pair each. A break is the point before it and the point after it once more, both collapsed,
     /// so that the strip has no area from one line to the next.
     QList<QGeoCoordinate> _points;
-    QList<bool> _highlights;
+    QList<int> _highlights;
     QList<bool> _collapsed;  ///< the pair has no width
     int _breakCount = 0;
 

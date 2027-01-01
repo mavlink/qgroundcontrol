@@ -29,6 +29,7 @@ Item {
     property bool polygonInteractive: true  ///< False keeps the area display-only, for an item edited by other means
     property bool hideMapPolygon: false     ///< Hides the area, the transects and the markers while they are stale
     property real polygonBorderWidth: 1
+    property bool areaShowsTerrainCollision: true  ///< See GeoMapMissionItems.areaShowsTerrainCollision
     /// The outer ring of the area, then its holes, each a list of coordinates: drawn as the area instead of the
     /// polygon, for an area whose polygon joins its holes to the outer ring with bridges. Empty draws the polygon.
     property var areaRings: []
@@ -37,7 +38,7 @@ Item {
 
     readonly property var _mapPolygon: item.surveyAreaPolygon
     readonly property color _areaColor: Qt.alpha(QGroundControl.globalPalette.surveyPolygonInterior, 0.5)
-    readonly property color _areaAltColor: Qt.alpha(QGroundControl.globalPalette.surveyPolygonTerrainCollision, 0.5)
+    readonly property color _areaAltColor: areaShowsTerrainCollision ? Qt.alpha(QGroundControl.globalPalette.surveyPolygonTerrainCollision, 0.5) : _areaColor
     readonly property bool _currentItem: item.isCurrentItem
     // The transects are only rebuilt when a drag ends
     readonly property bool _vertexDrag: _mapPolygon.vertexDrag || hideMapPolygon
@@ -65,6 +66,8 @@ Item {
     readonly property bool _followsTerrain: item.cameraCalc.distanceMode === QGroundControl.AltitudeFrameCalcAboveTerrain
                                             || item.cameraCalc.distanceMode === QGroundControl.AltitudeFrameTerrain
     readonly property real _transectAltAMSL: _followsTerrain ? NaN : item.amslEntryAlt
+    // In the terrain frame the entry and the exit are drawn over the terrain data too, where the transects are
+    readonly property bool _terrainFrame: item.cameraCalc.distanceMode === QGroundControl.AltitudeFrameTerrain
 
     // Meters between the points a terrain following transect is drawn through, the terrain data being about as fine.
     // Wider on a survey long enough to be drawn through more than _maxTerrainSamples points.
@@ -220,7 +223,7 @@ Item {
         scene: root.scene
         surfaceModel: root.surfaceModel
         altitudeMode: GeoMapItem.Absolute
-        coordinate: root._flightCoordinate(root.item.coordinate, root.item.amslEntryAlt)
+        coordinate: root._flightCoordinate(root.item.coordinate, root._terrainFrame ? NaN : root.item.amslEntryAlt)
         index: root.item.sequenceNumber
         checked: root._currentItem
         node3DOpacity: root.node3DOpacity
@@ -235,7 +238,7 @@ Item {
         scene: root.scene
         surfaceModel: root.surfaceModel
         altitudeMode: GeoMapItem.Absolute
-        coordinate: root._flightCoordinate(root.item.exitCoordinate, root.item.amslExitAlt)
+        coordinate: root._flightCoordinate(root.item.exitCoordinate, root._terrainFrame ? NaN : root.item.amslExitAlt)
         index: root.item.lastSequenceNumber
         checked: root._currentItem
         node3DOpacity: root.node3DOpacity

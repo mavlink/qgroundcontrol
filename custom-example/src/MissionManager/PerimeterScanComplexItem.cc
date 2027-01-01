@@ -26,8 +26,6 @@ PerimeterScanComplexItem::PerimeterScanComplexItem(PlanMasterController* masterC
         _setDirty();
         emit amslEntryAltChanged(amslEntryAlt());
         emit amslExitAltChanged(amslExitAlt());
-        emit minAMSLAltitudeChanged();
-        emit maxAMSLAltitudeChanged();
     });
     connect(&_perimeterPolygon, &QGCMapPolygon::pathChanged, this, &PerimeterScanComplexItem::_setDirty);
     connect(&_perimeterPolygon, &QGCMapPolygon::pathChanged, this, &PerimeterScanComplexItem::_polygonChanged);

@@ -96,8 +96,12 @@ private slots:
 
 private:
     void _connectCamera();
+    void _rebuildWithNewAltitudes();
+    QList<double> _currentAltitudes() const;
 
     QVariantList _coordinates;
+    /// Of each coordinate. Kept while only the camera moves: looking up the terrain takes longer than projecting.
+    QList<double> _altitudes;
     GeoScene* _scene = nullptr;
     SurfacePatchModel* _surfaceModel = nullptr;
     GeoMapCamera* _connectedCamera = nullptr;

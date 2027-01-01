@@ -38,7 +38,7 @@ void FlightPathSegment::setCoordinate1(const QGeoCoordinate& coordinate)
         _coord1 = coordinate;
         _updateTotalDistance();
         emit coordinate1Changed(_coord1);
-        _delayedTerrainPathQueryTimer.start();
+        _scheduleTerrainPathQuery();
     }
 }
 
@@ -48,7 +48,7 @@ void FlightPathSegment::setCoordinate2(const QGeoCoordinate& coordinate)
         _coord2 = coordinate;
         _updateTotalDistance();
         emit coordinate2Changed(_coord2);
-        _delayedTerrainPathQueryTimer.start();
+        _scheduleTerrainPathQuery();
     }
 }
 
@@ -89,7 +89,7 @@ bool FlightPathSegment::setSplinePath(const QVariantList& splinePath)
     _updateTotalDistance();
     emit splinePathChanged();
     // The terrain under the leg follows the samples, so it must be sampled again
-    _delayedTerrainPathQueryTimer.start();
+    _scheduleTerrainPathQuery();
     return true;
 }
 
@@ -124,24 +124,88 @@ double FlightPathSegment::amslAltitudeAtDistance(double distance) const
 
 QGeoCoordinate FlightPathSegment::midpoint() const
 {
+    const double halfDistance = _totalDistance / 2;
+    const QGeoCoordinate point = coordinateAtDistance(halfDistance);
+    if (!point.isValid()) {
+        return QGeoCoordinate();
+    }
+
+    // A climb straight up has no distance to be halfway along: its midpoint is halfway up
+    const double altitude = (_totalDistance > 0) ? amslAltitudeAtDistance(halfDistance) : ((_coord1AMSLAlt + _coord2AMSLAlt) / 2);
+    return QGeoCoordinate(point.latitude(), point.longitude(), altitude);
+}
+
+QGeoCoordinate FlightPathSegment::coordinateAtDistance(double distance) const
+{
     if (!_coord1.isValid() || !_coord2.isValid()) {
         return QGeoCoordinate();
     }
 
-    const double halfDistance = _totalDistance / 2;
     QGeoCoordinate from = _coord1;
     QGeoCoordinate to = _coord2;
-    double fraction = 0.5;
+    double fraction = _totalDistance > 0 ? qBound(0.0, distance / _totalDistance, 1.0) : 0.0;
     if (_splineSampleDistances.count() > 1) {
-        const int span = _splineSpanAtDistance(halfDistance, fraction);
+        const int span = _splineSpanAtDistance(distance, fraction);
         from = _splinePath[span].value<QGeoCoordinate>();
         to = _splinePath[span + 1].value<QGeoCoordinate>();
     }
 
     const QGeoCoordinate point = from.atDistanceAndAzimuth(from.distanceTo(to) * fraction, from.azimuthTo(to));
-    // A climb straight up has no distance to be halfway along: its midpoint is halfway up
-    const double altitude = (_totalDistance > 0) ? amslAltitudeAtDistance(halfDistance) : ((_coord1AMSLAlt + _coord2AMSLAlt) / 2);
-    return QGeoCoordinate(point.latitude(), point.longitude(), altitude);
+    return QGeoCoordinate(point.latitude(), point.longitude());
+}
+
+TerrainClearance::Leg FlightPathSegment::clearanceLeg(SegmentType type) const
+{
+    TerrainClearance::Leg leg{.length = _totalDistance, .samples = _clearanceSamples()};
+    switch (type) {
+    case SegmentTypeTakeoff:
+        leg.checkMinimum = false;
+        leg.hitIgnoreBegin = TerrainClearance::kHitIgnoreMeters;
+        break;
+    case SegmentTypeLand:
+        leg.checkMinimum = false;
+        leg.hitIgnoreEnd = TerrainClearance::kHitIgnoreMeters;
+        break;
+    case SegmentTypeTerrainFrame:
+        // Rides the terrain at a clearance between those of its ends. Only a spline's own shape can take it below.
+        leg.checkHits = _splineSampleDistances.count() > 1;
+        break;
+    case SegmentTypeGeneric:
+        break;
+    }
+    return leg;
+}
+
+QList<TerrainClearance::Sample> FlightPathSegment::_clearanceSamples() const
+{
+    // Heights which are still there while a query is pending belong to where the leg was before
+    const bool terrainKnown = !_terrainQueryPending && !_amslTerrainHeights.isEmpty();
+    const bool terrainFrame = _segmentType == SegmentTypeTerrainFrame;
+    const bool vertical = _totalDistance <= 0;
+    QList<TerrainClearance::Sample> samples;
+
+    if (terrainKnown && !vertical) {
+        const qsizetype last = _amslTerrainHeights.count() - 1;
+        for (qsizetype i = 0; i <= last; i++) {
+            const double distance = (i == last) ? _totalDistance : qMin(i * _distanceBetween, _totalDistance);
+            samples.append({.distance = distance,
+                            .flightAlt = terrainFrame ? terrainFrameAltitudeAt(i, distance) : amslAltitudeAtDistance(distance),
+                            .terrainAlt = _amslTerrainHeights[i].toDouble()});
+        }
+        return samples;
+    }
+
+    const double terrainAlt = terrainKnown ? _amslTerrainHeights.first().toDouble() : qQNaN();
+    // How a leg which follows the terrain gets from one end to the other isn't known without it
+    const bool altitudeKnown = !terrainFrame || vertical;
+    samples.append({.distance = 0, .flightAlt = altitudeKnown ? _coord1AMSLAlt : qQNaN(), .terrainAlt = terrainAlt});
+    if (altitudeKnown) {
+        for (qsizetype i = 1; i < _splineSampleDistances.count() - 1; i++) {
+            samples.append({.distance = _splineSampleDistances[i], .flightAlt = _splinePath[i].value<QGeoCoordinate>().altitude(), .terrainAlt = terrainAlt});
+        }
+    }
+    samples.append({.distance = _totalDistance, .flightAlt = altitudeKnown ? _coord2AMSLAlt : qQNaN(), .terrainAlt = terrainAlt});
+    return samples;
 }
 
 double FlightPathSegment::splineParameterAtDistance(double distance) const
@@ -328,9 +392,27 @@ void FlightPathSegment::_splineTangents(const QList<SplinePoint>& points, int in
     }
 }
 
+void FlightPathSegment::_scheduleTerrainPathQuery()
+{
+    // Its answer is for where the leg was before
+    _terrainRequest.cancel();
+    _delayedTerrainPathQueryTimer.start();
+    _setTerrainQueryPending(_queryTerrainData);
+}
+
+void FlightPathSegment::_setTerrainQueryPending(bool pending)
+{
+    if (pending != _terrainQueryPending) {
+        _terrainQueryPending = pending;
+        emit terrainQueryPendingChanged();
+    }
+}
+
 void FlightPathSegment::_sendTerrainPathQuery(void)
 {
-    if (_queryTerrainData && _coord1.isValid() && _coord2.isValid()) {
+    const bool query = _queryTerrainData && _coord1.isValid() && _coord2.isValid();
+    _setTerrainQueryPending(query);
+    if (query) {
         qCDebug(FlightPathSegmentLog) << this << "_sendTerrainPathQuery";
 
         // Clear old terrain data
@@ -362,6 +444,7 @@ void FlightPathSegment::_sendTerrainPathQuery(void)
 void FlightPathSegment::_terrainHeightsReceived(bool success, double distanceBetween, const QList<double>& heights)
 {
     qCDebug(FlightPathSegmentLog) << this << "_terrainHeightsReceived" << success << heights.count();
+    _setTerrainQueryPending(false);
     if (success) {
         if (!QGC::fuzzyCompare(distanceBetween, _distanceBetween)) {
             _distanceBetween = distanceBetween;
@@ -395,44 +478,14 @@ void FlightPathSegment::_updateTotalDistance(void)
 
 void FlightPathSegment::_updateTerrainCollision(void)
 {
-    bool newTerrainCollision = false;
-
-    // A straight terrain-frame leg rides the terrain at a clearance between those of its ends, so it cannot collide.
-    // A spline's own vertical shape can still take it below the terrain.
-    const bool terrainFrame = _segmentType == SegmentTypeTerrainFrame;
-    if (!terrainFrame || _splineSampleDistances.count() > 1) {
-        // A spline with no horizontal extent (a vertical climb or descent) is checked at its lowest altitude
-        double lowestVerticalAlt = qQNaN();
-        if (_totalDistance <= 0) {
-            for (const QVariant& sample : std::as_const(_splinePath)) {
-                lowestVerticalAlt = std::fmin(lowestVerticalAlt, sample.value<QGeoCoordinate>().altitude());
-            }
-        }
-
-        double x = 0;
-        for (int i = 0; i < _amslTerrainHeights.count(); i++) {
-            bool ignoreCollision = false;
-            if (_segmentType == SegmentTypeTakeoff && x < _collisionIgnoreMeters) {
-                ignoreCollision = true;
-            } else if (_segmentType == SegmentTypeLand && x > _totalDistance - _collisionIgnoreMeters) {
-                ignoreCollision = true;
-            }
-
-            if (!ignoreCollision) {
-                double y = _amslTerrainHeights[i].value<double>();
-                double flightAlt = lowestVerticalAlt;
-                if (qIsNaN(flightAlt)) {
-                    flightAlt = terrainFrame ? terrainFrameAltitudeAt(i, x) : amslAltitudeAtDistance(x);
-                }
-                if (y > flightAlt) {
-                    newTerrainCollision = true;
-                    break;
-                }
-            }
-
-            x += _distanceBetween;
-        }
+    // The answer updates it
+    if (_terrainQueryPending) {
+        return;
     }
+
+    TerrainClearance::Leg leg = clearanceLeg(_segmentType);
+    leg.checkMinimum = false;
+    const bool newTerrainCollision = !TerrainClearance::evaluate({leg}, 0).places.isEmpty();
 
     qCDebug(FlightPathSegmentLog) << this << "_updateTerrainCollision new:old" << newTerrainCollision << _terrainCollision;
 

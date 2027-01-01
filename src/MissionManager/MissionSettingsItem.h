@@ -76,8 +76,6 @@ public:
     double editableAlt(void) const final { return _plannedHomePositionAltitudeFact.rawValue().toDouble(); }
     double amslEntryAlt(void) const final { return _plannedHomePositionCoordinate.altitude(); }
     double amslExitAlt(void) const final { return amslEntryAlt(); }
-    double minAMSLAltitude(void) const final { return amslEntryAlt(); }
-    double maxAMSLAltitude(void) const final { return amslEntryAlt(); }
 
     bool usesAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrame altitudeFrame) const final;
 

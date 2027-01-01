@@ -88,13 +88,6 @@ StructureScanComplexItem::StructureScanComplexItem(PlanMasterController* masterC
     connect(&_entranceAltFact, &Fact::valueChanged, this, &StructureScanComplexItem::_amslEntryAltChanged);
     connect(this, &StructureScanComplexItem::amslEntryAltChanged, this, &StructureScanComplexItem::amslExitAltChanged);
 
-    connect(this, &StructureScanComplexItem::topFlightAltChanged, this, &StructureScanComplexItem::minAMSLAltitudeChanged);
-    connect(this, &StructureScanComplexItem::topFlightAltChanged, this, &StructureScanComplexItem::maxAMSLAltitudeChanged);
-    connect(this, &StructureScanComplexItem::bottomFlightAltChanged, this, &StructureScanComplexItem::minAMSLAltitudeChanged);
-    connect(this, &StructureScanComplexItem::bottomFlightAltChanged, this, &StructureScanComplexItem::maxAMSLAltitudeChanged);
-    connect(&_entranceAltFact, &Fact::valueChanged, this, &StructureScanComplexItem::minAMSLAltitudeChanged);
-    connect(&_entranceAltFact, &Fact::valueChanged, this, &StructureScanComplexItem::maxAMSLAltitudeChanged);
-
     connect(&_flightPolygon, &QGCMapPolygon::pathChanged, this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
     connect(&_startFromTopFact, &Fact::valueChanged, this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
     connect(&_structureHeightFact, &Fact::valueChanged, this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
@@ -798,18 +791,6 @@ void StructureScanComplexItem::_updateFlightPathSegmentsDontCallDirectly(void)
     }
 
     _masterController->missionController()->recalcTerrainProfile();
-}
-
-double StructureScanComplexItem::minAMSLAltitude(void) const
-{
-    double minAlt = qMin(bottomFlightAlt(), _entranceAltFact.rawValue().toDouble());
-    return minAlt + _missionController->plannedHomePosition().altitude();
-}
-
-double StructureScanComplexItem::maxAMSLAltitude(void) const
-{
-    double maxAlt = qMax(topFlightAlt(), _entranceAltFact.rawValue().toDouble());
-    return maxAlt + _missionController->plannedHomePosition().altitude();
 }
 
 void StructureScanComplexItem::_segmentTerrainCollisionChanged(bool terrainCollision)

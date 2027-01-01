@@ -26,6 +26,7 @@ class LandingComplexItem;
 class MissionSettingsItem;
 class TakeoffMissionItem;
 class PlanViewSettings;
+class TerrainProfile;
 class KMLPlanDomDocument;
 class Vehicle;
 
@@ -41,6 +42,7 @@ class MissionController : public PlanElementController
     Q_MOC_INCLUDE("FlightPathSegment.h")
     Q_MOC_INCLUDE("VisualMissionItem.h")
     Q_MOC_INCLUDE("TakeoffMissionItem.h")
+    Q_MOC_INCLUDE("TerrainProfile.h")
     Q_MOC_INCLUDE("Vehicle.h")
 
 public:
@@ -54,6 +56,8 @@ public:
     Q_PROPERTY(QmlObjectListModel* directionArrows READ directionArrows CONSTANT)
 
     Q_PROPERTY(QmlObjectListModel*                    visualItems                          READ   visualItems                                                       NOTIFY visualItemsReset)
+    /// null in the Fly View, where the terrain under the mission isn't asked for
+    Q_PROPERTY(TerrainProfile*                        terrainProfile                       READ   terrainProfile                                                    NOTIFY terrainProfileChanged)
     Q_PROPERTY(QVariantList                           complexMissionItems                  READ   complexMissionItems                                               NOTIFY complexMissionItemsChanged)  ///< Each entry is a QVariantMap with keys "canonicalName" (insertion key) and "translatedName" (display string)
     Q_PROPERTY(QGeoCoordinate                         plannedHomePosition                  READ   plannedHomePosition                                               NOTIFY plannedHomePositionChanged)  ///< Includes AMSL altitude
     Q_PROPERTY(bool                                   homePositionSet                      READ   homePositionSet                                                   NOTIFY homePositionSetChanged)  ///< true: Home position has been set by the user
@@ -85,8 +89,6 @@ public:
     Q_PROPERTY(bool                                   multipleLandPatternsAllowed          READ   multipleLandPatternsAllowed                                       NOTIFY multipleLandPatternsAllowedChanged)
     Q_PROPERTY(bool                                   isROIActive                          MEMBER _isROIActive                                                      NOTIFY planViewStateChanged)
     Q_PROPERTY(bool                                   flyThroughCommandsAllowed            MEMBER _flyThroughCommandsAllowed                                        NOTIFY planViewStateChanged)
-    Q_PROPERTY(double                                 minAMSLAltitude                      MEMBER _minAMSLAltitude                                                  NOTIFY minAMSLAltitudeChanged)  ///< Minimum altitude associated with this mission. Used to calculate percentages for terrain status.
-    Q_PROPERTY(double                                 maxAMSLAltitude                      MEMBER _maxAMSLAltitude                                                  NOTIFY maxAMSLAltitudeChanged)  ///< Maximum altitude associated with this mission. Used to calculate percentages for terrain status.
     Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame globalAltitudeFrame                  READ   globalAltitudeFrame                  WRITE setGlobalAltitudeFrame NOTIFY globalAltitudeFrameChanged)
     Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame globalAltitudeFrameDefault           READ   globalAltitudeFrameDefault                                        NOTIFY globalAltitudeFrameChanged)  ///< Default to use for newly created items
     /// true: Default altitude changed while the mission had items which applyDefaultMissionAltitude can update
@@ -252,6 +254,7 @@ public:
 
     QmlObjectListModel* visualItems(void) { return _visualItems; }
     QmlObjectListModel* simpleFlightPathSegments(void) { return &_simpleFlightPathSegments; }
+    TerrainProfile* terrainProfile() const { return _terrainProfile; }
     QmlObjectListModel* directionArrows(void) { return &_directionArrows; }
     QVariantList complexMissionItems(void) const;
     QGeoCoordinate plannedHomePosition(void) const;
@@ -262,8 +265,6 @@ public:
     double progressPct(void) const { return _progressPct; }
     bool isInsertTakeoffValid(void) const;
     bool multipleLandPatternsAllowed(void) const;
-    double minAMSLAltitude(void) const { return _minAMSLAltitude; }
-    double maxAMSLAltitude(void) const { return _maxAMSLAltitude; }
 
     bool applyDefaultMissionAltitudeAvailable(void) const { return _applyDefaultMissionAltitudeAvailable; }
 
@@ -320,9 +321,8 @@ signals:
     void missionBoundingCubeChanged(void);
     void hasLandItemChanged(void);
     void multipleLandPatternsAllowedChanged(void);
-    void minAMSLAltitudeChanged(double minAMSLAltitude);
-    void maxAMSLAltitudeChanged(double maxAMSLAltitude);
     void recalcTerrainProfile(void);
+    void terrainProfileChanged();
     void _recalcMissionFlightStatusSignal(void);
     void _recalcFlightPathSegmentsSignal(void);
     void _recalcSplinePathsSignal(void);
@@ -416,14 +416,13 @@ private:
     QGeoCoordinate _takeoffCoordinate;
     QGeoCoordinate _previousCoordinate;
     FlightPathSegment* _splitSegment = nullptr;
+    TerrainProfile* _terrainProfile = nullptr;
     bool _isInsertTakeoffValid = true;
     bool _isInsertLandValid = false;
     bool _isInsertROIValid = false;
     bool _hasLandItem = false;
     bool _isROIActive = false;
     bool _flyThroughCommandsAllowed = false;
-    double _minAMSLAltitude = 0;
-    double _maxAMSLAltitude = 0;
     bool _missionStartsInVTOLMulticopterMode = false;
     bool _applyDefaultMissionAltitudeAvailable = false;
 

@@ -5,6 +5,7 @@
 
 qt_add_library(
     QGCTerrain STATIC
+    TerrainClearance.cc
     TerrainElevation.cc
     TerrainTile.cc
     TerrainTileLoader.cc
@@ -14,6 +15,7 @@ target_sources(
     PUBLIC
         FILE_SET HEADERS
         FILES
+            TerrainClearance.h
             TerrainElevation.h
             TerrainRequest.h
             TerrainTile.h

@@ -30,6 +30,7 @@ Item {
     property bool pickable: true       ///< The marker takes clicks; false lets them through to the map
     property bool draggable: false     ///< The item is being edited: its structure polygon can be reshaped
 
+    readonly property color _areaColor: Qt.alpha(QGroundControl.globalPalette.surveyPolygonInterior, 0.5)
     readonly property bool _currentItem: item.isCurrentItem
     // The flight polygon is only rebuilt when a drag of the structure polygon ends
     readonly property bool _dragging: item.structurePolygon.vertexDrag
@@ -110,6 +111,8 @@ Item {
         return lines
     }
 
+    property bool areaShowsTerrainCollision: true  ///< See GeoMapMissionItems.areaShowsTerrainCollision
+
     signal clicked()
 
     /// Vertex of the flight polygon, offset vertices on from the entry one, on the layer flown at altitude above home
@@ -142,8 +145,8 @@ Item {
         interactive: root.draggable
         borderColor: "black"
         borderWidth: 1
-        fillColor: Qt.alpha(QGroundControl.globalPalette.surveyPolygonInterior, 0.5)
-        altColor: Qt.alpha(QGroundControl.globalPalette.surveyPolygonTerrainCollision, 0.5)
+        fillColor: root._areaColor
+        altColor: root.areaShowsTerrainCollision ? Qt.alpha(QGroundControl.globalPalette.surveyPolygonTerrainCollision, 0.5) : root._areaColor
         // The polygon is drawn on the terrain, which does not follow this item's opacity
         node3DOpacity: root.node3DOpacity
     }
