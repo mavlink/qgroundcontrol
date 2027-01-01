@@ -142,7 +142,7 @@
       <extracomment>.groups[Android Serial].keywords[4]</extracomment>
       <location filename="../src/AppSettings/pages/CommLinks.SettingsUI.json"/>
       <source>android</source>
-      <translation type="unfinished">android</translation>
+      <translation>android</translation>
     </message>
     <message>
       <extracomment>.groups[AutoConnect].heading</extracomment>
