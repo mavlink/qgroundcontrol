@@ -121,6 +121,14 @@ void GeoMapProjectedPathTest::_clampToGroundTracksTerrain()
     QVERIFY(model.heightField()->insertTile(key, uniformGrid(100.0f)));
     QCOMPARE(pointsSpy.count(), 1);
     QCOMPARE_LT(screenError(path.screenPoints()[0], expectedScreen(camera, scene, kCenter, 100.0)), 0.01);
+
+    // Still on the surface once the camera moved
+    camera.setHeading(90);
+    camera.setTilt(60);
+    QCOMPARE_LT(screenError(path.screenPoints()[0], expectedScreen(camera, scene, kCenter, 100.0)), 0.01);
+
+    path.setAltitudeMode(GeoMapItem::AltitudeMode::Absolute);
+    QCOMPARE_LT(screenError(path.screenPoints()[0], expectedScreen(camera, scene, kCenter, 500.0)), 0.01);
 }
 
 void GeoMapProjectedPathTest::_failedProjections()

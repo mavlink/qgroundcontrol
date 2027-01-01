@@ -3,6 +3,9 @@ import QtQuick.Controls
 import QtGraphs
 import QtQuick.Layouts
 
+// Without an import here the module isn't deployed, and the packaged app crashes when it creates a GraphsView.
+import QtGraphs2D.impl // qmllint disable unused-imports
+
 import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.FactControls

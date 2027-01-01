@@ -27,7 +27,7 @@ void GeoMapProjectedPath::setCoordinates(const QVariantList& coordinates)
         return;
     }
     _coordinates = coordinates;
-    _rebuild();
+    _rebuildWithNewAltitudes();
     emit coordinatesChanged();
 }
 
@@ -67,11 +67,11 @@ void GeoMapProjectedPath::setSurfaceModel(SurfacePatchModel* surfaceModel)
         connect(_surfaceModel, &SurfacePatchModel::terrainHeightsChanged, this, &GeoMapProjectedPath::_terrainHeightsChanged);
         connect(_surfaceModel, &QObject::destroyed, this, [this] {
             _surfaceModel = nullptr;
-            _rebuild();
+            _rebuildWithNewAltitudes();
             emit surfaceModelChanged();
         });
     }
-    _rebuild();
+    _rebuildWithNewAltitudes();
     emit surfaceModelChanged();
 }
 
@@ -81,7 +81,7 @@ void GeoMapProjectedPath::setAltitudeMode(GeoMapItem::AltitudeMode mode)
         return;
     }
     _altitudeMode = mode;
-    _rebuild();
+    _rebuildWithNewAltitudes();
     emit altitudeModeChanged();
 }
 
@@ -110,9 +110,36 @@ void GeoMapProjectedPath::_connectCamera()
 
 void GeoMapProjectedPath::_terrainHeightsChanged()
 {
-    if (_altitudeMode == GeoMapItem::AltitudeMode::ClampToGround) {
+    if (_altitudeMode != GeoMapItem::AltitudeMode::ClampToGround) {
+        return;
+    }
+    // Most changes are elsewhere
+    const QList<double> altitudes = _currentAltitudes();
+    if (altitudes != _altitudes) {
+        _altitudes = altitudes;
         _rebuild();
     }
+}
+
+void GeoMapProjectedPath::_rebuildWithNewAltitudes()
+{
+    _altitudes = _currentAltitudes();
+    _rebuild();
+}
+
+QList<double> GeoMapProjectedPath::_currentAltitudes() const
+{
+    QList<double> altitudes;
+    altitudes.reserve(_coordinates.size());
+    for (const QVariant& variant : _coordinates) {
+        const QGeoCoordinate coordinate = variant.value<QGeoCoordinate>();
+        if (_altitudeMode == GeoMapItem::AltitudeMode::Absolute) {
+            altitudes.append(std::isfinite(coordinate.altitude()) ? coordinate.altitude() : 0.0);
+        } else {
+            altitudes.append(_surfaceModel ? _surfaceModel->terrainHeightAt(coordinate) : 0.0);
+        }
+    }
+    return altitudes;
 }
 
 void GeoMapProjectedPath::_rebuild()
@@ -134,8 +161,8 @@ void GeoMapProjectedPath::_rebuild()
 
     GeoMapCamera* const camera = _scene ? _scene->camera() : nullptr;
 
-    for (const QVariant& variant : std::as_const(_coordinates)) {
-        const QGeoCoordinate coordinate = variant.value<QGeoCoordinate>();
+    for (qsizetype i = 0; i < _coordinates.size(); i++) {
+        const QGeoCoordinate coordinate = _coordinates[i].value<QGeoCoordinate>();
         if (!_scene || !camera || !coordinate.isValid()) {
             allProjected = false;
             endLine();
@@ -143,19 +170,12 @@ void GeoMapProjectedPath::_rebuild()
             continue;
         }
 
-        double altitude = 0.0;
-        if (_altitudeMode == GeoMapItem::AltitudeMode::Absolute) {
-            altitude = std::isfinite(coordinate.altitude()) ? coordinate.altitude() : 0.0;
-        } else if (_surfaceModel) {
-            altitude = _surfaceModel->terrainHeightAt(coordinate);
-        }
-
         // A line takes the short way to its next point, over the antimeridian when that is nearer
         QPointF world = _scene->worldFor(coordinate);
         if (previousWorld) {
             world.setX(TileMath::unwrapWorldX(world.x(), previousWorld->x()));
         }
-        const double sceneZ = altitude * _scene->verticalScale() * _scene->terrainScale();
+        const double sceneZ = _altitudes[i] * _scene->verticalScale() * _scene->terrainScale();
         if (previousWorld) {
             const auto segment = camera->worldSegmentToScreen(*previousWorld, previousSceneZ, world, sceneZ);
             if (segment) {

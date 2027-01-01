@@ -14,6 +14,7 @@ private slots:
     void _testReturnLegStaysLevel();
     void _itemBelowTerrainIsFlaggedAsCollision_data();
     void _itemBelowTerrainIsFlaggedAsCollision();
+    void _movedLegIgnoresItsEarlierTerrain();
     void _testSegmentMidpointIsHalfwayAlongTheLeg_data();
     void _testSegmentMidpointIsHalfwayAlongTheLeg();
     void _testReturnLegIsMeasuredStraight();

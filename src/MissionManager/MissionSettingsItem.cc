@@ -45,8 +45,6 @@ MissionSettingsItem::MissionSettingsItem(PlanMasterController* masterController,
     connect(this, &MissionSettingsItem::coordinateChanged, this, &MissionSettingsItem::exitCoordinateChanged);
     connect(this, &MissionSettingsItem::coordinateChanged, this, &MissionSettingsItem::_amslEntryAltChanged);
     connect(this, &MissionSettingsItem::amslEntryAltChanged, this, &MissionSettingsItem::amslExitAltChanged);
-    connect(this, &MissionSettingsItem::amslEntryAltChanged, this, &MissionSettingsItem::minAMSLAltitudeChanged);
-    connect(this, &MissionSettingsItem::amslEntryAltChanged, this, &MissionSettingsItem::maxAMSLAltitudeChanged);
 
     connect(&_plannedHomePositionAltitudeFact, &Fact::rawValueChanged, this, &MissionSettingsItem::_updateAltitudeInCoordinate);
 

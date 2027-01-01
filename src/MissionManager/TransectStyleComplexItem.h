@@ -110,8 +110,6 @@ public:
     double editableAlt(void) const final;
     double amslEntryAlt(void) const final;
     double amslExitAlt(void) const final;
-    double minAMSLAltitude(void) const final;
-    double maxAMSLAltitude(void) const final;
 
     static constexpr const char* turnAroundDistanceName = "TurnAroundDistance";
     static constexpr const char* turnAroundDistanceMultiRotorName = "TurnAroundDistanceMultiRotor";
@@ -136,7 +134,7 @@ protected slots:
     void _setIfDirty(bool dirty);
     void _updateCoordinateAltitudes(void);
     void _polyPathTerrainData(const TerrainPathHeights& result);
-    void _missionItemCoordTerrainData(const TerrainHeights& result);
+    void _flightPathTerrainData(const TerrainHeights& result);
     void _rebuildTransects(void);
 
 protected:
@@ -189,9 +187,10 @@ protected:
     QList<int> _visualTransectExitIndices;
     QList<QList<CoordInfo_t>> _transects;
     QList<TerrainPathHeights::Segment> _rgPathHeightInfo;  ///< Path height for each segment includes turn segments
-    QList<QGeoCoordinate> _rgFlyThroughMissionItemCoords;
-    QList<double> _rgFlyThroughMissionItemCoordsTerrainHeights;
-    QList<CoordInfo_t> _rgFlightPathCoordInfo;  ///< Fully calculated flight path (including terrain if needed)
+    /// Fully calculated flight path (including terrain if needed). In the terrain frame its altitudes are heights above the
+    /// terrain, as they are sent to the vehicle.
+    QList<CoordInfo_t> _rgFlightPathCoordInfo;
+    QList<double> _rgFlightPathTerrainHeights;  ///< Terrain height below each _rgFlightPathCoordInfo, for the terrain frame only. Empty until known.
 
     bool _ignoreRecalc = false;
     double _complexDistance = qQNaN();
@@ -199,8 +198,6 @@ protected:
     double _timeBetweenShots = 0;
     double _vehicleSpeed = 5;
     CameraCalc _cameraCalc;
-    double _minAMSLAltitude = qQNaN();
-    double _maxAMSLAltitude = qQNaN();
 
     QObject* _loadedMissionItemsParent = nullptr;  ///< Parent for all items in _loadedMissionItems for simpler delete
     QList<MissionItem*> _loadedMissionItems;       ///< Mission items loaded from plan file
@@ -241,12 +238,11 @@ private:
     } BuildMissionItemsState_t;
 
     void _queryTransectsPathHeightInfo(void);
-    void _queryMissionItemCoordHeights(void);
+    void _queryFlightPathTerrainHeights(void);
     void _adjustForAvailableTerrainData(void);
     void _buildFlightPathCoordInfoFromTransects(void);
-    bool _flightPathAltitudesAreAmsl(void) const;
+    double _flightPathAmslAltitude(qsizetype index) const;
     void _buildFlightPathCoordInfoFromPathHeightInfoForCalcAboveTerrain(void);
-    void _buildFlightPathCoordInfoFromPathHeightInfoForTerrainFrame(void);
     void _buildFlightPathCoordInfoFromMissionItems(void);
     void _adjustForMaxRates(void);
     void _adjustForTolerance(void);

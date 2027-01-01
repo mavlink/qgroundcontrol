@@ -16,6 +16,7 @@ Rectangle {
 
     property var model: []          ///< Button labels
     property int currentIndex: 0
+    property bool small: false      ///< Small text with less room around it
 
     /// Emitted only when the user selects a different button
     signal activated(int index)
@@ -36,9 +37,9 @@ Rectangle {
                 text:           modelData
                 checked:        index === control.currentIndex
                 hoverEnabled:   true
-                leftPadding:    ScreenTools.defaultFontPixelWidth * 1.5
+                leftPadding:    ScreenTools.defaultFontPixelWidth * (control.small ? 1 : 1.5)
                 rightPadding:   leftPadding
-                topPadding:     ScreenTools.defaultFontPixelHeight * 0.3
+                topPadding:     ScreenTools.defaultFontPixelHeight * (control.small ? 0.1 : 0.3)
                 bottomPadding:  topPadding
 
                 required property int       index
@@ -56,6 +57,7 @@ Rectangle {
 
                 contentItem: QGCLabel {
                     text:                   button.text
+                    font.pointSize:         control.small ? ScreenTools.smallFontPointSize : ScreenTools.defaultFontPointSize
                     font.bold:              true
                     color:                  button.checked ? qgcPal.textPrimary : qgcPal.textSecondary
                     horizontalAlignment:    Text.AlignHCenter

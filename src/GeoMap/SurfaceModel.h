@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <array>
 #include <optional>
 
 #include <QtCore/QElapsedTimer>
@@ -213,10 +214,11 @@ private:
     HeightSource* const _heightSource;
     HeightField* const _field;
     QHash<TileMath::TileKey, PatchData> _patches;
+    std::array<int, TileMath::kMaxZoom + 1> _patchCounts{};  ///< resident patches per zoom
     UpdateStats _updateStats;
-    bool _updatePending = false;     ///< a coalesced update pass is queued on the event loop
-    bool _addsDeferred = false;      ///< the last pass hit the add cap; a follow-up pass is queued
-    bool _removalsDeferred = false;  ///< the last pass hit the removal cap; a follow-up pass is queued
-    double _culledTerrainZ = 0.0;    ///< terrain-top height assumed by the last cull (scene units)
+    bool _updatePending = false;                             ///< a coalesced update pass is queued on the event loop
+    bool _addsDeferred = false;                              ///< the last pass hit the add cap; a follow-up pass is queued
+    bool _removalsDeferred = false;                          ///< the last pass hit the removal cap; a follow-up pass is queued
+    double _culledTerrainZ = 0.0;                            ///< terrain-top height assumed by the last cull (scene units)
     QElapsedTimer _cliffClock;
 };

@@ -56,6 +56,55 @@ function subdividedPath(points, spacing, lengthOf, between) {
     return path
 }
 
+// The points of a leg cut into pieces where its color changes: { points, level } with level 0, LevelHit or LevelLow (the
+// highlight values of FlightPathGeometry). stretches are { begin, end, hit } in fractions of the leg's length, in order.
+// lengthOf and between are those of subdividedPath.
+const LevelHit = 1
+const LevelLow = 2
+
+function coloredPieces(points, stretches, lengthOf, between) {
+    const distances = [0]
+    for (let i = 1; i < points.length; i++) {
+        distances.push(distances[i - 1] + lengthOf(points[i - 1], points[i]))
+    }
+    const length = distances[distances.length - 1]
+    if (stretches.length === 0) {
+        return [{ points: points, level: 0 }]
+    }
+    if (!(length > 0)) {
+        // Straight up or down, which the stretches can't divide
+        return [{ points: points, level: stretches.some(stretch => stretch.hit) ? LevelHit : LevelLow }]
+    }
+
+    const pointAt = (distance) => {
+        let i = 1
+        while (i < points.length - 1 && distances[i] < distance) {
+            i++
+        }
+        const segment = distances[i] - distances[i - 1]
+        return between(points[i - 1], points[i], segment > 0 ? (distance - distances[i - 1]) / segment : 0)
+    }
+    const pieces = []
+    const addPiece = (begin, end, level) => {
+        if (end > begin) {
+            pieces.push({
+                points: [begin <= 0 ? points[0] : pointAt(begin),
+                         ...points.filter((point, i) => distances[i] > begin && distances[i] < end),
+                         end >= length ? points[points.length - 1] : pointAt(end)],
+                level: level
+            })
+        }
+    }
+    let position = 0
+    for (const stretch of stretches) {
+        addPiece(position, stretch.begin * length, 0)
+        addPiece(stretch.begin * length, stretch.end * length, stretch.hit ? LevelHit : LevelLow)
+        position = stretch.end * length
+    }
+    addPiece(position, length, 0)
+    return pieces
+}
+
 // The leg of a path of pointCount evenly spaced points that is fraction of the way along it: the index of the point the
 // leg starts at and how far along the leg that is.
 function legAtFraction(pointCount, fraction) {

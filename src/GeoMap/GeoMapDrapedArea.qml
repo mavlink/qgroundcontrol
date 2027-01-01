@@ -107,6 +107,8 @@ GeoMapItem {
                             property real screenFactor: root._camera ? root._camera.unitsPerPixelAtUnitDistance : 0
                             property color pathColor: root.strokeColor
                             property color highlightColor: root.strokeColor
+                            property color secondHighlightColor: root.strokeColor
+                            property real highlightPull: 0
                             property real pathOpacity: root._strokeOpacity
                             property real depthPull: root._towardsCamera
                         }

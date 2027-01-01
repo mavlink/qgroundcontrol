@@ -136,3 +136,4 @@ add_qgc_test_suites(
     SHARDS 2 ${_quick3d_env_mod}
 )
 add_qgc_test_suites(PlanRallyUITest LABELS Integration MissionManager NoSanitizer StockUI TIMEOUT 180 ${_quick3d_env_mod})
+add_qgc_test_suites(PlanTerrainStatusUITest LABELS Integration MissionManager NoSanitizer StockUI TIMEOUT 180 ${_quick3d_env_mod})

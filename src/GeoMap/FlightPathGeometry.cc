@@ -86,7 +86,7 @@ void FlightPathGeometry::setPath(const QVariantList& coordinates, const QVariant
             breakPending = !_points.isEmpty();
             continue;
         }
-        const bool highlight = (i < highlights.size()) && highlights[i].toBool();
+        const int highlight = (i < highlights.size()) ? highlights[i].toInt() : 0;
         if (breakPending) {
             breakPending = false;
             _breakCount++;
@@ -105,7 +105,7 @@ void FlightPathGeometry::appendPoint(const QGeoCoordinate& coordinate)
     if (!coordinate.isValid()) {
         return;
     }
-    _appendPoint(coordinate, false /* highlight */, false /* collapsed */);
+    _appendPoint(coordinate, 0 /* highlight */, false /* collapsed */);
     if (_points.size() == 1) {
         emit anchorCoordinateChanged();
     }
@@ -183,7 +183,7 @@ void FlightPathGeometry::clearPath()
     _rebuild();
 }
 
-void FlightPathGeometry::_appendPoint(const QGeoCoordinate& coordinate, bool highlight, bool collapsed)
+void FlightPathGeometry::_appendPoint(const QGeoCoordinate& coordinate, int highlight, bool collapsed)
 {
     _points.append(coordinate);
     _highlights.append(highlight);
@@ -297,7 +297,7 @@ void FlightPathGeometry::_writeVertexPair(qsizetype index)
 {
     const QVector3D& position = _positions[index];
     const auto [incoming, outgoing] = _directionsAt(index);
-    const float highlight = _highlights[index] ? 1.0f : 0.0f;
+    const float highlight = static_cast<float>(_highlights[index]);
     float* vertex = reinterpret_cast<float*>(_vertexData.data()) + (index * 2 * kFloatsPerVertex);
     // Without a side the shader gives the pair no width
     const float width = _collapsed[index] ? 0.0f : 1.0f;

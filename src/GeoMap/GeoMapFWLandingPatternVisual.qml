@@ -24,6 +24,8 @@ import QGroundControl.GeoMap
 GeoMapLandingPatternVisuals {
     id: root
 
+    property bool areaShowsTerrainCollision: true  ///< See GeoMapMissionItems.areaShowsTerrainCollision
+
     readonly property real _landingWidthMeters: 15
     readonly property real _landingLengthMeters: 100
     readonly property real _landingAreaBearing: item.landingCoordinate.azimuthTo(item.slopeStartCoordinate)
@@ -88,11 +90,12 @@ GeoMapLandingPatternVisuals {
     }
 
     Shape {
+        objectName: "geoMapGlideSlope"
         visible: root._showExtendedVisuals && glideSlopePath.projected
         ShapePath {
             strokeColor: "black"
             strokeWidth: 1
-            fillColor: Qt.alpha(root.item.terrainCollision ? "red" : "orange", 0.5)
+            fillColor: Qt.alpha(root.areaShowsTerrainCollision && root.item.terrainCollision ? QGroundControl.globalPalette.mapTerrainClearanceHit : "orange", 0.5)
             PathPolyline { path: glideSlopePath.screenPoints }
         }
     }

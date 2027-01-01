@@ -48,6 +48,9 @@ void MAIN()
     // against the flattened terrain, which keeps a residual height above the
     // fully flattened path.
     vec4 viewPos = VIEW_MATRIX * vec4(worldPos, 1.0);
-    viewPos.xyz *= 1.0 - depthPull;
+    // highlightPull does the same to the first highlight alone, which then
+    // shows through the terrain.
+    float firstHighlight = clamp(1.0 - abs(UV0.y - 1.0), 0.0, 1.0);
+    viewPos.xyz *= 1.0 - max(depthPull, highlightPull * firstHighlight);
     POSITION = PROJECTION_MATRIX * viewPos;
 }

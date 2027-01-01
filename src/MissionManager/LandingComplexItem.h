@@ -110,8 +110,6 @@ public:
     double editableAlt(void) const final;
     double amslEntryAlt(void) const final;
     double amslExitAlt(void) const final;
-    double minAMSLAltitude(void) const final { return amslExitAlt(); }
-    double maxAMSLAltitude(void) const final { return amslEntryAlt(); }
 
     static constexpr const char* finalApproachToLandDistanceName = "LandingDistance";
     static constexpr const char* landingHeadingName = "LandingHeading";

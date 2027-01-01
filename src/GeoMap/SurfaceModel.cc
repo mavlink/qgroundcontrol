@@ -202,6 +202,7 @@ SurfaceModel::AddResult SurfaceModel::_addDesiredPatches(const QList<TileMath::T
         PatchData data;
         _samplePatch(key, data);
         _patches.insert(key, std::move(data));
+        _patchCounts[key.zoom]++;
         churnRects.append(patchRect(key));
         _heightSource->requestTile(TileMath::canonicalKey(key));
         emit patchAdded(key);
@@ -257,6 +258,7 @@ int SurfaceModel::_removeStalePatches(const QList<TileMath::TileKey>& desired, c
             qCWarning(GeoMapSurfaceModelCliffsLog) << "cliff removed with patch" << removedKey << "after" << (_cliffClock.elapsed() - it.value().cliffSinceMs) << "ms";
         }
         it = _patches.erase(it);
+        _patchCounts[removedKey.zoom]--;
         churnRects.append(patchRect(removedKey));
         emit patchRemoved(removedKey);
         removals++;
@@ -344,6 +346,9 @@ std::optional<double> SurfaceModel::renderedHeightAt(const QPointF& anyWorld) co
     const QPointF world(TileMath::unwrapWorldX(anyWorld.x(), _camera->centerWorld().x()), anyWorld.y());
     // Finest first: a patch retiring behind resident replacements still overlaps them
     for (int zoom = TileMath::kMaxZoom; zoom >= TileMath::kMinZoom; zoom--) {
+        if (_patchCounts[zoom] == 0) {
+            continue;
+        }
         const TileMath::TileKey owner = TileMath::unwrappedTileForWorld(world, zoom);
         const QRectF ownerRect = patchRect(owner);
         // A point on a tile boundary maps to the east/south tile, but the west/north one draws it too

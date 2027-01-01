@@ -69,11 +69,15 @@ GeoMapCircle {
     center: geoItem ? geoItem.coordinate : QtPositioning.coordinate()
     // Ground meters for the marker's radius at the shadow's own camera distance, dropLength below the marker; the scene
     // is in mercator units, which are 1/cos(latitude) ground meters
-    radiusMeters: (_camera && geoItem && geoItem.coordinate.isValid)
+    readonly property real _exactRadiusMeters: (_camera && geoItem && geoItem.coordinate.isValid)
         ? (indicatorSize / 2)
           * _camera.scenePosition.minus(geoItem.scenePosition.minus(Qt.vector3d(0, 0, dropLength))).length()
           * _camera.unitsPerPixelAtUnitDistance * Math.cos(geoItem.coordinate.latitude * Math.PI / 180)
         : 1
+    // In steps too small to see: a new radius drapes the shadow over the terrain again, for every marker of a mission
+    // each time the camera moves
+    radiusMeters: _exactRadiusMeters > 0 ? Math.pow(1.04, Math.round(Math.log(_exactRadiusMeters) / Math.log(1.04))) : 0
+    segments: 16
     strokeColor: "transparent"
     strokeWidth: 0
     // Translucent black (ADS-B shadow convention) so the colored drop line

@@ -10,8 +10,9 @@ struct QGCCacheTile;
 /// Installed on QGCCacheWorker at test-run startup, the generator is consulted on
 /// every tile cache miss so production code never falls back to real network fetches:
 ///   - Map providers get a placeholder image tile.
-///   - Elevation providers get a terrarium tile synthesized from the UnitTestTerrainData
-///     regions (0 height outside them).
+///   - Elevation providers get the published tile if it is bundled (test/Terrain/TerrainTile_<zoom>_<x>_<y>.png),
+///     else a terrarium tile synthesized from the UnitTestTerrainData regions (0 height outside them).
+///     Only zoom 13 is bundled, which all heights are read from: a map drawn at other zooms is flat there.
 ///   - Hashes that resolve to no provider return nullptr, preserving the miss-error path.
 namespace UnitTestTileGenerator {
 

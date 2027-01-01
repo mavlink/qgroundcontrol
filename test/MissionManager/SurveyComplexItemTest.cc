@@ -14,6 +14,7 @@
 #include "JsonParsing.h"
 #include "MissionItem.h"
 #include "PlanViewSettings.h"
+#include "QGroundControlQmlGlobal.h"
 #include "SurveyComplexItem.h"
 #include "TransectStyleComplexItem.h"
 
@@ -549,6 +550,11 @@ void SurveyComplexItemTest::_testSplitConcaveSaveLoad()
     QString errorString;
     SurveyComplexItem* loadedItem = new SurveyComplexItem(planController(), false /* flyView */, QString() /* kmlFile */);
     QVERIFY(loadedItem->load(items[0].toObject(), 10, errorString));
+
+    // The map is fitted to these when the plan is opened
+    QVERIFY(loadedItem->boundingCube()->isValid());
+    QCOMPARE_LT(loadedItem->boundingCube()->pointNW.distanceTo(_surveyItem->boundingCube()->pointNW), 0.1);
+    QCOMPARE_LT(loadedItem->boundingCube()->pointSE.distanceTo(_surveyItem->boundingCube()->pointSE), 0.1);
     QVERIFY2(errorString.isEmpty(), qPrintable(errorString));
     QVERIFY(loadedItem->splitConcavePolygons()->rawValue().toBool());
 
@@ -576,6 +582,45 @@ void SurveyComplexItemTest::_testSplitConcaveLegacyLoad()
     QVERIFY(loadedItem->load(version4Object, 10, errorString));
     QVERIFY2(errorString.isEmpty(), qPrintable(errorString));
     QVERIFY(!loadedItem->splitConcavePolygons()->rawValue().toBool());
+    loadedItem->deleteLater();
+}
+
+void SurveyComplexItemTest::_speedChangeKeepsLoadedItems_data()
+{
+    QTest::addColumn<int>("distanceMode");
+
+    QTest::newRow("relative") << static_cast<int>(QGroundControlQmlGlobal::AltitudeFrameRelative);
+    QTest::newRow("terrain frame") << static_cast<int>(QGroundControlQmlGlobal::AltitudeFrameTerrain);
+}
+
+void SurveyComplexItemTest::_speedChangeKeepsLoadedItems()
+{
+    QFETCH(int, distanceMode);
+
+    _surveyItem->cameraCalc()->setDistanceMode(static_cast<QGroundControlQmlGlobal::AltitudeFrame>(distanceMode));
+    QJsonArray items;
+    _surveyItem->save(items);
+
+    // One more item than a rebuild would make
+    QJsonObject surveyObject = items[0].toObject();
+    QJsonObject transectObject = surveyObject[QStringLiteral("TransectStyleComplexItem")].toObject();
+    QJsonArray savedItems = transectObject[QStringLiteral("Items")].toArray();
+    QVERIFY(!savedItems.isEmpty());
+    savedItems.append(savedItems.last());
+    transectObject[QStringLiteral("Items")] = savedItems;
+    surveyObject[QStringLiteral("TransectStyleComplexItem")] = transectObject;
+
+    QString errorString;
+    auto* const loadedItem = new SurveyComplexItem(planController(), false /* flyView */, QString() /* kmlFile */);
+    QVERIFY2(loadedItem->load(surveyObject, 10, errorString), qPrintable(errorString));
+    const int lastSequenceNumber = 10 + static_cast<int>(savedItems.count()) - 1;
+    QCOMPARE(loadedItem->lastSequenceNumber(), lastSequenceNumber);
+
+    // The first flight status after a load brings the speed of the mission
+    MissionFlightStatus_t flightStatus{};
+    flightStatus.vehicleSpeed = 12.5;
+    loadedItem->setMissionFlightStatus(flightStatus);
+    QCOMPARE(loadedItem->lastSequenceNumber(), lastSequenceNumber);
     loadedItem->deleteLater();
 }
 

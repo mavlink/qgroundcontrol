@@ -337,6 +337,7 @@ Item {
             showScale: true
             controlsLeftMargin: _root._leftToolWidth + _root._toolsMargin
             controlsTopMargin: _root._toolsMargin
+            terrainCursorCoordinate: terrainStatus.cursorCoordinate
 
             onMapClicked: (mouse) => {
                 if (!geoMap.tracingMissionItemArea) {
@@ -448,8 +449,10 @@ Item {
                         }
                     },
                     ToolStripAction {
+                        objectName: "planToolStrip_statsButton"
                         text: qsTr("Stats")
-                        iconSource: "/res/chevron-double-right.svg"
+                        iconSource: missionStatus.terrainWarning ? "/qmlimages/Yield.svg" : "/res/chevron-double-right.svg"
+                        fullColorIcon: missionStatus.terrainWarning
                         visible: missionStatus.hidden && QGroundControl.corePlugin.options.showMissionStatus
                         onTriggered: missionStatus.showMissionStatus()
                     }
@@ -482,6 +485,7 @@ Item {
             visible: !hidden && _editingLayer == _layerMission && QGroundControl.corePlugin.options.showMissionStatus
 
             readonly property bool hidden: _planViewSettings.showMissionItemStatus.rawValue ? false : true
+            readonly property bool terrainWarning: _missionController.terrainProfile ? _missionController.terrainProfile.places.length > 0 : false
 
             function showMissionStatus() {
                 _planViewSettings.showMissionItemStatus.rawValue = true
@@ -521,6 +525,18 @@ Item {
                         anchors.fill: parent
                         source: "/res/terrain.svg"
                         color: parent.checked ? QGroundControl.globalPalette.accentText : QGroundControl.globalPalette.textPrimary
+                        visible: !terrainWarningImage.visible
+                    }
+
+                    Image {
+                        id: terrainWarningImage
+                        objectName: "planView_terrainButtonWarning"
+                        anchors.margins: missionStatsButtonLayout._buttonImageMargins
+                        anchors.fill: parent
+                        source: "/qmlimages/Yield.svg"
+                        sourceSize.height: height
+                        fillMode: Image.PreserveAspectFit
+                        visible: !terrainButton.checked && missionStatus.terrainWarning
                     }
 
                     QGCMouseArea {
@@ -580,10 +596,11 @@ Item {
                 id: terrainStatus
                 Layout.alignment: Qt.AlignBottom
                 Layout.fillWidth: true
-                height: ScreenTools.defaultFontPixelHeight * 7
+                maximumHeight: mainPlanViewArea.height * 0.6
                 missionController: _missionController
                 visible: terrainButton.checked
-                onSetCurrentSeqNum: _missionController.setCurrentPlanViewSeqNum(seqNum, true)
+                onSetCurrentSeqNum: (seqNum) => _missionController.setCurrentPlanViewSeqNum(seqNum, true)
+                onShowOnMap: (coordinate) => editorMap.center = coordinate
             }
 
             MissionStats {

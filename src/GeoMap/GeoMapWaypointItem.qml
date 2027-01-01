@@ -155,7 +155,7 @@ GeoMapItem {
             radius: isNaN(root.item.loiterRadius) ? 0 : Math.abs(root.item.loiterRadius)
             clockwise: !(root.item.loiterRadius < 0)
             interactive: root.draggable
-            borderColor: root.item.terrainCollision ? "red" : QGroundControl.globalPalette.mapMissionTrajectory
+            borderColor: root.item.terrainCollision ? QGroundControl.globalPalette.mapTerrainClearanceHit : QGroundControl.globalPalette.mapMissionTrajectory
 
             onRadiusEdited: (radius) => root.item.loiterRadius = clockwise ? radius : -radius
             onClockwiseEdited: (clockwise) => root.item.loiterRadius = clockwise ? radius : -radius

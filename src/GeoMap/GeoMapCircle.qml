@@ -27,6 +27,7 @@ Item {
     property var surfaceModel
     property var center                 ///< QGeoCoordinate
     property real radiusMeters: 0
+    property int segments: 32
     property color strokeColor: QGroundControl.globalPalette.mapMissionTrajectory
     property real strokeWidth: 3
     property color fillColor: "transparent"
@@ -41,7 +42,7 @@ Item {
         surfaceModel: root.surfaceModel
         // Skip the projection work entirely while hidden
         coordinates: (root.visible && root.center && root.center.isValid && root.radiusMeters > 0)
-                     ? pathProjector.circleCoordinates(root.center, root.radiusMeters)
+                     ? pathProjector.circleCoordinates(root.center, root.radiusMeters, root.segments)
                      : []
     }
 
@@ -66,7 +67,7 @@ Item {
         node3DOpacity: root.node3DOpacity
         // Skip the ring construction entirely while hidden
         coordinates: (wallItem.visible && root.center && root.center.isValid && root.radiusMeters > 0)
-                     ? pathProjector.circleCoordinates(root.center, root.radiusMeters)
+                     ? pathProjector.circleCoordinates(root.center, root.radiusMeters, root.segments)
                      : []
     }
 }

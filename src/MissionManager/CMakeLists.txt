@@ -79,6 +79,8 @@ qgc_add_module(
         TakeoffMissionItem.h
         TerrainProfile.cc
         TerrainProfile.h
+        TerrainProfileChart.cc
+        TerrainProfileChart.h
         TransectStyleComplexItem.cc
         TransectStyleComplexItem.h
         VehiclePlanBindings.cc

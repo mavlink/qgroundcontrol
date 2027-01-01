@@ -130,10 +130,10 @@ public:
     Q_INVOKABLE double terrainDataHeightAt(const QGeoCoordinate& coordinate) const;
 
     /// True when the straight segment from -> to (altitude linear along it, in
-    /// the field's frame) passes strictly below the field's estimate anywhere
-    /// outside the first ignoreStartMeters and last ignoreEndMeters. False when
-    /// either end has no altitude.
-    Q_INVOKABLE bool segmentBelowTerrain(const QGeoCoordinate& from, const QGeoCoordinate& to, double ignoreStartMeters, double ignoreEndMeters) const;
+    /// the field's frame) hits the field's estimate (see TerrainClearance),
+    /// apart from TerrainClearance::kHitIgnoreMeters at an ignored end. False
+    /// when either end has no altitude.
+    Q_INVOKABLE bool segmentBelowTerrain(const QGeoCoordinate& from, const QGeoCoordinate& to, bool ignoreStart, bool ignoreEnd) const;
 
     /// Coordinate of the rendered surface under screenPos: marches the camera's
     /// pick ray to its first crossing of z = terrain height(x, y) * zScale, so the pick

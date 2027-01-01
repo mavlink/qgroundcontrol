@@ -51,6 +51,26 @@ TestCase {
         compare(coordinate.z, data.z)
     }
 
+    // A leg along x, as "level:x,x,x" per piece
+    function test_coloredPieces_data() {
+        const leg = [0, 50, 100]
+        return [
+            { tag: "nothingToMark", points: leg, stretches: [], expected: ["0:0,50,100"] },
+            { tag: "wholeLeg", points: leg, stretches: [{ begin: 0, end: 1, hit: true }], expected: ["1:0,50,100"] },
+            { tag: "partOfTheLeg", points: leg, stretches: [{ begin: 0.25, end: 0.75, hit: false }], expected: ["0:0,25", "2:25,50,75", "0:75,100"] },
+            { tag: "touchingStretches", points: leg, stretches: [{ begin: 0, end: 0.5, hit: false }, { begin: 0.5, end: 0.75, hit: true }],
+              expected: ["2:0,50", "1:50,75", "0:75,100"] },
+            { tag: "legWithoutLength", points: [10, 10], stretches: [{ begin: 0, end: 1, hit: true }], expected: ["1:10,10"] },
+            { tag: "lowLegWithoutLength", points: [10, 10], stretches: [{ begin: 0, end: 1, hit: false }], expected: ["2:10,10"] },
+        ]
+    }
+
+    function test_coloredPieces(data) {
+        const pieces = GeoMapAltitude.coloredPieces(data.points, data.stretches, (from, to) => Math.abs(to - from),
+                                                    (from, to, fraction) => from + ((to - from) * fraction))
+        compare(pieces.map(piece => piece.level + ":" + piece.points.join(",")), data.expected)
+    }
+
     // The terrain is picked at the scale it is drawn at: flat in 2D, where the terrain scale is 0
     function test_groundCoordinateUnderCursor_data() {
         return [
