@@ -7,7 +7,8 @@
 /// Verifies that the GeoMap adapter loads at startup and camera gestures (pan, orbit,
 /// wheel zoom, pinch zoom, two-finger twist) drive the camera correctly, while a drag
 /// starting on an item above the map, or a thumb on a virtual joystick, leaves it
-/// alone. Also covers the 2D/3D mode toggle and compass, orbit/loiter circle editing, and
+/// alone. A click that closes a drop panel is not a map click. Also covers the 2D/3D
+/// mode toggle and compass, orbit/loiter circle editing, and
 /// restoring the camera mode, heading and tilt at startup and saving them outside its tile,
 /// restoring the map position and zoom at startup and sharing them with Plan view,
 /// including across window resizes and swaps with the video, zooming to a mission
@@ -27,6 +28,8 @@ private slots:
     void _testCameraGestures();
     void _testGesturesOnItemsAboveMap_data();
     void _testGesturesOnItemsAboveMap();
+    void _testClickClosingDropPanelIsNotMapClick_data();
+    void _testClickClosingDropPanelIsNotMapClick();
     void _testMapPansThroughToolbarGap();
     void _testNarrowToolbarScrolls();
     void _testVirtualJoystickKeepsThumb_data();
