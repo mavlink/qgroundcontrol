@@ -14,7 +14,9 @@ Popup {
     rightPadding:   _dropRight ? _innerMargin : _innerMargin + _arrowPointWidth
     modal:          true
     focus:          true
-    closePolicy:    Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    // CloseOnReleaseOutside is used explicitly instead of CloseOnPressOutside because an undimmed modal popup that closes on
+    // press lets the rest of that click reach pointer handlers below it. The map's TapHandler then reopens the panel (#15740).
+    closePolicy:    Popup.CloseOnEscape | Popup.CloseOnReleaseOutside
     clip:           false
     dim:            false
 

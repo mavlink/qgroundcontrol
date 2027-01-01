@@ -604,6 +604,64 @@ void FlyViewGeoUITest::_testGesturesOnItemsAboveMap()
     stopUI();
 }
 
+void FlyViewGeoUITest::_testClickClosingDropPanelIsNotMapClick_data()
+{
+    QTest::addColumn<bool>("onButton");
+
+    // #15740: the Fly View map click menu reopened at every click meant for a control
+    QTest::addRow("click on the map") << false;
+    QTest::addRow("click on a button above the map") << true;
+}
+
+// A click outside a DropPanel (the Fly View map click menu) only closes it. The next map click is a map click again.
+void FlyViewGeoUITest::_testClickClosingDropPanelIsNotMapClick()
+{
+    QFETCH(bool, onButton);
+
+    QVERIFY_NO_FAILURE(startUI());
+    const auto [viewport, geoMap, cam] = flyView().geoMap();
+    QVERIFY_NO_FAILURE();
+
+    QQmlComponent component(_engine);
+    component.setData(
+        "import QtQuick; import QtQuick.Controls; import QGroundControl.Controls; Item {"
+        " property alias popup: popup; property alias button: button;"
+        " Button { id: button; x: 200; width: 100; height: 40 }"
+        " DropPanel { id: popup; dropViewPort: Qt.rect(0, 0, 150, 150);"
+        "  sourceComponent: Component { Item { width: 50; height: 50 } } } }",
+        QUrl());
+    std::unique_ptr<QQuickItem> item(qobject_cast<QQuickItem*>(component.create()));
+    QVERIFY2(item, qPrintable(component.errorString()));
+    item->setParentItem(_window->contentItem());
+    auto* const popup = item->property("popup").value<QObject*>();
+    auto* const button = item->property("button").value<QQuickItem*>();
+    QVERIFY(popup && button);
+
+    const QPoint mapPoint = viewport->mapToScene(QPointF(viewport->width() / 2, viewport->height() / 2)).toPoint();
+    item->setPosition(viewport->mapToScene(QPointF(viewport->width() / 4, viewport->height() / 4)));
+    button->setVisible(onButton);
+    const QPoint clickPoint = onButton ? button->mapToScene(QPointF(button->width() / 2, button->height() / 2)).toPoint() : mapPoint;
+
+    QSignalSpy mapClickedSpy(geoMap, SIGNAL(mapClicked(QVariant)));
+    QVERIFY(mapClickedSpy.isValid());
+
+    QVERIFY(QMetaObject::invokeMethod(popup, "open"));
+    QTRY_VERIFY_WITH_TIMEOUT(popup->property("opened").toBool(), TestTimeout::mediumMs());
+    const QRectF panelRect(popup->property("x").toReal(), popup->property("y").toReal(), popup->property("width").toReal(), popup->property("height").toReal());
+    QVERIFY(!item->mapRectToScene(panelRect).contains(clickPoint));
+    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, clickPoint);
+    QTRY_VERIFY_WITH_TIMEOUT(!popup->property("visible").toBool(), TestTimeout::mediumMs());
+    QCOMPARE(mapClickedSpy.count(), 0);
+
+    button->setVisible(false);
+    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, mapPoint);
+    QTRY_COMPARE_WITH_TIMEOUT(mapClickedSpy.count(), 1, TestTimeout::mediumMs());
+
+    // Its palette binding needs the QGroundControl singleton, which stopUI() tears down
+    item.reset();
+    stopUI();
+}
+
 // The middle of the toolbar shows the map, so a drag there pans it. A drag on the panels beside it does not.
 void FlyViewGeoUITest::_testMapPansThroughToolbarGap()
 {
