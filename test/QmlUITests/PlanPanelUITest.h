@@ -25,6 +25,7 @@ private slots:
     void _testMapItemSelectionOpensClosedPanel();
     void _testPanelHeightSelectsLayout();
     void _testDividerResizesListAndInspector();
+    void _testFenceAndRallyListsScrollToSelection();
     void _testItemMenuActsOnInspectedItem();
     void _testVehicleClassComboChangesToolStrip_data();
     void _testVehicleClassComboChangesToolStrip();

@@ -1666,6 +1666,33 @@ void PlanMasterControllerTest::_testRallyPointFramesSurviveVehicleRoundTrip()
     }
 }
 
+void PlanMasterControllerTest::_testRemoveRallyPointSelectsNeighbor_data()
+{
+    QTest::addColumn<int>("removeIndex");
+    QTest::addColumn<int>("expectedIndex");
+
+    QTest::newRow("first selects the next") << 0 << 1;
+    QTest::newRow("middle selects the next") << 1 << 2;
+    QTest::newRow("last selects the previous") << 3 << 2;
+}
+
+void PlanMasterControllerTest::_testRemoveRallyPointSelectsNeighbor()
+{
+    QFETCH(int, removeIndex);
+    QFETCH(int, expectedIndex);
+
+    RallyPointController* const rally = _masterController->rallyPointController();
+    for (int i = 0; i < 4; i++) {
+        rally->addPoint(QGeoCoordinate(47.3977, 8.5456 + (i * 0.001)));
+    }
+    QObject* const expectedPoint = rally->points()->get(expectedIndex);
+
+    rally->removePoint(rally->points()->get(removeIndex));
+
+    QCOMPARE(rally->points()->count(), 3);
+    QCOMPARE(rally->currentRallyPoint(), expectedPoint);
+}
+
 void PlanMasterControllerTest::_testPendingRallyTerrainBlocksSaveAndUpload()
 {
     RallyPointController* const rallyPointController = _masterController->rallyPointController();

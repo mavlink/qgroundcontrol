@@ -320,21 +320,15 @@ bool RallyPointController::supported(void) const
 
 void RallyPointController::removePoint(QObject* rallyPoint)
 {
-    int foundIndex = 0;
-    for (foundIndex = 0; foundIndex < _points.count(); foundIndex++) {
-        if (_points[foundIndex] == rallyPoint) {
-            _points.removeOne(rallyPoint);
-            rallyPoint->deleteLater();
-        }
+    const int removedIndex = _points.indexOf(rallyPoint);
+    if (removedIndex < 0) {
+        return;
     }
+    _points.removeAt(removedIndex);
+    rallyPoint->deleteLater();
 
-    if (_points.count()) {
-        int newIndex = qMin(foundIndex, _points.count() - 1);
-        newIndex = qMax(newIndex, 0);
-        setCurrentRallyPoint(_points[newIndex]);
-    } else {
-        setCurrentRallyPoint(nullptr);
-    }
+    // The next point takes over the selection, or the previous one when the last was removed
+    setCurrentRallyPoint(_points.count() ? _points[qMin(removedIndex, _points.count() - 1)] : nullptr);
 }
 
 void RallyPointController::setCurrentRallyPoint(QObject* rallyPoint)
