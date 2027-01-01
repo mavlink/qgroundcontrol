@@ -4,7 +4,7 @@ QGC creates the user interface for editing a specific mission item command dynam
 
 ## Why a tree?
 
-The tree is needed to deal with the idosyncracies of differening firmware supporting commands differently and/or different vehicle types supporting the commands in different ways. The simplest example of that is mavlink spec may include command parameters which are not supported by all firmwares. Or command parameters which are only valid for certain vehicle types. Also in some cases a GCS may decide to hide some of the command parameters from view to end users since they are too complex or cause usability problems.
+The tree is needed to deal with the idiosyncrasies of differing firmware supporting commands differently and/or different vehicle types supporting the commands in different ways. The simplest example of that is mavlink spec may include command parameters which are not supported by all firmwares. Or command parameters which are only valid for certain vehicle types. Also in some cases a GCS may decide to hide some of the command parameters from view to end users since they are too complex or cause usability problems.
 
 The tree is the MissionCommandTree class: [MissionCommandTree.cc](https://github.com/mavlink/qgroundcontrol/blob/master/src/MissionManager/MissionCommandTree.cc), [MissionCommandTree.h](https://github.com/mavlink/qgroundcontrol/blob/master/src/MissionManager/MissionCommandTree.h)
 
@@ -60,7 +60,7 @@ The leaf nodes then provides metadata which can override values for the command 
 - Root - Generic Mavlink
   - Vehicle Type Specific - Vehicle specific overrides to the generic spec
   - Firmware Type Specific - One optional leaf node for each firmware type (PX4/ArduPilot)
-    - Vehicle Type Specific - One optional leaf node for each vehicel type (FW/MR/VTOL/Rover/Sub)
+    - Vehicle Type Specific - One optional leaf node for each vehicle type (FW/MR/VTOL/Rover/Sub)
 
 Note: In reality this override capability should be part of mavlink spec and should be able to be queried from the vehicle.
 
