@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "Fact.h"
 #include "LandingComplexItem.h"
 
@@ -49,6 +51,10 @@ private slots:
 private:
     static LandingComplexItem* _createItem(PlanMasterController* masterController, bool flyView) { return new FixedWingLandingComplexItem(masterController, flyView); }
     static bool _isValidLandItem(const MissionItem& missionItem);
+    /// @return true: The glide slope is the value the user selected, and altitude changes adjust the distance
+    bool _keepsGlideSlope(void) const;
+    /// @return Distance which gives the glide slope, or nullopt if it is below the minimum distance
+    std::optional<double> _distanceFromGlideSlope(void) const;
 
     // Overrides from LandingComplexItem
     const Fact* _finalApproachAltitude(void) const final { return &_finalApproachAltitudeFact; }
@@ -63,6 +69,8 @@ private:
     const Fact* _stopTakingPhotos(void) const final { return &_stopTakingPhotosFact; }
     const Fact* _stopTakingVideo(void) const final { return &_stopTakingVideoFact; }
     void _calcGlideSlope(void) final;
+    void _updateGlideSlope(void) final;
+    void _recalcFromAltitudeChange(void) final;
     MissionItem* _createLandItem(int seqNum, bool altRel, double lat, double lon, double alt, QObject* parent) final;
 
     QMap<QString, FactMetaData*> _metaDataMap;

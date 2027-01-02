@@ -2,6 +2,7 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QMetaMethod>
+#include <QtCore/QScopedValueRollback>
 
 #include "AppMessages.h"
 #include "CameraSection.h"
@@ -227,7 +228,7 @@ void LandingComplexItem::_recalcFromHeadingAndDistanceChange(void)
         _ignoreRecalcSignals = true;
         emit slopeStartCoordinateChanged(_slopeStartCoordinate);
         emit finalApproachCoordinateChanged(_finalApproachCoordinate);
-        _calcGlideSlope();
+        _updateGlideSlope();
         _ignoreRecalcSignals = false;
     }
 }
@@ -287,7 +288,7 @@ void LandingComplexItem::_recalcFromApproachModeChange(void)
 
         _ignoreRecalcSignals = true;
         emit finalApproachCoordinateChanged(_finalApproachCoordinate);
-        _calcGlideSlope();
+        _updateGlideSlope();
         _ignoreRecalcSignals = false;
     }
 }
@@ -333,6 +334,24 @@ void LandingComplexItem::_recalcFromCoordinateChange(void)
         landingHeading()->setRawValue(heading);
         landingDistance()->setRawValue(distance);
         emit slopeStartCoordinateChanged(_slopeStartCoordinate);
+        _updateGlideSlope();
+        _ignoreRecalcSignals = false;
+    }
+}
+
+void LandingComplexItem::_recalcFromRestoredPattern(void)
+{
+    _recalcFromCoordinateChange();
+
+    // The glide slope up to now is that of a new item
+    const QScopedValueRollback ignoreRecalc(_ignoreRecalcSignals, true);
+    _calcGlideSlope();
+}
+
+void LandingComplexItem::_recalcFromAltitudeChange(void)
+{
+    if (!_ignoreRecalcSignals) {
+        _ignoreRecalcSignals = true;
         _calcGlideSlope();
         _ignoreRecalcSignals = false;
     }
@@ -623,7 +642,7 @@ bool LandingComplexItem::_scanForItem(QmlObjectListModel* visualItems, int& star
 
     complexItem->_ignoreRecalcSignals = false;
 
-    complexItem->_recalcFromCoordinateChange();
+    complexItem->_recalcFromRestoredPattern();
     complexItem->setDirty(false);
 
     visualItems->insert(firstItem, complexItem);
@@ -706,12 +725,20 @@ void LandingComplexItem::_signalLastSequenceNumberChanged(void)
 void LandingComplexItem::_updateFinalApproachCoodinateAltitudeFromFact(void)
 {
     _finalApproachCoordinate.setAltitude(finalApproachAltitude()->rawValue().toDouble());
+    _recalcFromAltitudeChange();
+
+    // The position is already up to date
+    const QScopedValueRollback ignoreRecalc(_ignoreRecalcSignals, true);
     emit finalApproachCoordinateChanged(_finalApproachCoordinate);
 }
 
 void LandingComplexItem::_updateLandingCoodinateAltitudeFromFact(void)
 {
     _landingCoordinate.setAltitude(landingAltitude()->rawValue().toDouble());
+    _recalcFromAltitudeChange();
+
+    // The position is already up to date
+    const QScopedValueRollback ignoreRecalc(_ignoreRecalcSignals, true);
     emit landingCoordinateChanged(_landingCoordinate);
 }
 
@@ -850,12 +877,10 @@ bool LandingComplexItem::_load(const QJsonObject& complexObject, int sequenceNum
     stopTakingPhotos()->setRawValue(complexObject[_jsonStopTakingPhotosKey].toBool(false));
     stopTakingVideo()->setRawValue(complexObject[_jsonStopTakingVideoKey].toBool(false));
 
-    _calcGlideSlope();
-
     _landingCoordSet = true;
     _ignoreRecalcSignals = false;
 
-    _recalcFromCoordinateChange();
+    _recalcFromRestoredPattern();
     // These will kick off terrain query
     emit finalApproachCoordinateChanged(_finalApproachCoordinate);
     emit landingCoordinateChanged(_landingCoordinate);

@@ -159,12 +159,19 @@ protected:
     virtual const Fact* _useLoiterToAlt(void) const = 0;
     virtual const Fact* _stopTakingPhotos(void) const = 0;
     virtual const Fact* _stopTakingVideo(void) const = 0;
+    /// Calculates the glide slope from the distance and altitudes
     virtual void _calcGlideSlope(void) = 0;
+    /// Called when the pattern is moved or changed. Not used to restore a pattern, which always calculates its glide slope.
+    virtual void _updateGlideSlope(void) { _calcGlideSlope(); }
+    /// Called when the final approach or landing altitude changes. By default keeps the distance and recalculates the
+    /// glide slope; subclasses may instead keep the glide slope and recalculate the distance.
+    virtual void _recalcFromAltitudeChange(void);
     virtual MissionItem* _createLandItem(int seqNum, bool altRel, double lat, double lon, double alt, QObject* parent) = 0;
 
     void _init(void);
     bool _firmwareSupportsStopPhotos(void) const;
     bool _firmwareSupportsStopVideo(void) const;
+    void _recalcFromRestoredPattern(void);
     QPointF _rotatePoint(const QPointF& point, const QPointF& origin, double angle);
     MissionItem* _createDoLandStartItem(int seqNum, QObject* parent);
     MissionItem* _createDoChangeSpeedItem(int speedType, int speedValue, int throttlePercentage, int seqNum, QObject* parent);

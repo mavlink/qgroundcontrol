@@ -19,7 +19,15 @@ public:
 private slots:
     void _testDirty();
     void _testDefaults();
+    void _testSaveLoad_data();
     void _testSaveLoad();
+    void _testScanForItems_data() { _testSaveLoad_data(); }
+    void _testScanForItems();
+    void _testAltitudeChangeKeepsTheSelectedValue_data();
+    void _testAltitudeChangeKeepsTheSelectedValue();
+    void _testUnusableDescentKeepsTheGlideSlope_data();
+    void _testUnusableDescentKeepsTheGlideSlope();
+    void _testSelectingDistanceShowsTheActualGlideSlope();
 
 private:
     void _validateItem(FixedWingLandingComplexItem* newItem);
