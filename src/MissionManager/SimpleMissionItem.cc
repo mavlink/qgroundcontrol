@@ -180,6 +180,7 @@ void SimpleMissionItem::_connectSignals(void)
     connect(this, &SimpleMissionItem::commandChanged, this, &SimpleMissionItem::_rebuildFacts);
     connect(this, &SimpleMissionItem::rawEditChanged, this, &SimpleMissionItem::_rebuildFacts);
     connect(this, &SimpleMissionItem::previousVTOLModeChanged, this, &SimpleMissionItem::_rebuildFacts);
+    connect(this, &SimpleMissionItem::previousVTOLModeChanged, this, &SimpleMissionItem::showLoiterRadiusChanged);
 
     // The following changes must signal currentVTOLModeChanged to cause a MissionController recalc
     connect(this, &SimpleMissionItem::commandChanged, this, &SimpleMissionItem::_signalIfVTOLTransitionCommand);
@@ -578,17 +579,22 @@ bool SimpleMissionItem::isLoiterItem() const
 
 bool SimpleMissionItem::showLoiterRadius() const
 {
-    const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, MAV_CMD_NAV_LOITER_TIME);
-    bool showUI;
-    uiInfo->getParamInfo(3, showUI);
-
-    if (isLoiterItem() && command() == MAV_CMD_NAV_LOITER_TIME && !showUI) {
-        // Don't show the radius of MAV_CMD_NAV_LOITER_TIME items if the
-        // firmware doesn't support specifying it
+    if (!specifiesCoordinate()) {
+        return false;
+    }
+    if (!_controllerVehicle->fixedWing() && !_controllerVehicle->vtol() && !_controllerVehicle->multiRotor()) {
         return false;
     }
 
-    return specifiesCoordinate() && (_controllerVehicle->fixedWing() || _controllerVehicle->vtol()) && isLoiterItem();
+    const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, static_cast<MAV_CMD>(command()));
+    if (!uiInfo || !uiInfo->isLoiterCommand()) {
+        return false;
+    }
+
+    // Firmware that ignores the radius hides its param in the command metadata
+    bool radiusEditable = false;
+    uiInfo->getParamInfo(command() == MAV_CMD_NAV_LOITER_TO_ALT ? 2 : 3, radiusEditable);
+    return radiusEditable;
 }
 
 double SimpleMissionItem::loiterRadius() const

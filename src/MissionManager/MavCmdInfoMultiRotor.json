@@ -12,7 +12,7 @@
         {
             "id":           18,
             "comment":      "MAV_CMD_NAV_LOITER_TURNS",
-            "paramRemove":  "1,2,3,4"
+            "paramRemove":  "2,4"
         },
         {
             "id":           19,

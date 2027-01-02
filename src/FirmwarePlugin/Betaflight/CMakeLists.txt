@@ -20,4 +20,5 @@ qt_add_resources(
     PREFIX "/FirmwarePlugin/Betaflight"
     FILES
         BetaflightParameterFactMetaData.json
+        Betaflight-MavCmdInfoCommon.json
 )

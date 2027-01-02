@@ -60,7 +60,7 @@ public:
 
     QList<MAV_CMD> supportedMissionCommands(QGCMAVLinkTypes::VehicleClass_t vehicleClass) const override;
 
-    QString missionCommandOverrides(QGCMAVLinkTypes::VehicleClass_t /*vehicleClass*/) const override { return QString(); }
+    QString missionCommandOverrides(QGCMAVLinkTypes::VehicleClass_t vehicleClass) const override;
 
 protected:
     QString _internalParameterMetaDataFile(const Vehicle* vehicle) const override;

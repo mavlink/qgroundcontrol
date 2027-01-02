@@ -226,6 +226,14 @@ QList<MAV_CMD> BetaflightFirmwarePlugin::supportedMissionCommands(QGCMAVLinkType
     };
 }
 
+QString BetaflightFirmwarePlugin::missionCommandOverrides(QGCMAVLinkTypes::VehicleClass_t vehicleClass) const
+{
+    if (vehicleClass == QGCMAVLink::VehicleClassGeneric) {
+        return QStringLiteral(":/FirmwarePlugin/Betaflight/Betaflight-MavCmdInfoCommon.json");
+    }
+    return QString();
+}
+
 QString BetaflightFirmwarePlugin::_internalParameterMetaDataFile(const Vehicle* /*vehicle*/) const
 {
     return QStringLiteral(":/FirmwarePlugin/Betaflight/BetaflightParameterFactMetaData.json");
