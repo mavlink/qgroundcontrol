@@ -73,7 +73,7 @@ ColumnLayout {
         "fixedWing":    _vehicle ? (_vehicle.fixedWing || _vehicle.airship) : false,
         "vtol":         _vehicle ? _vehicle.vtol : false
     })
-    readonly property var   _calibrationRows:   SensorsRows.calibrationRows(_vehicleKinds, _paramExists)
+    readonly property var   _calibrationRows:   SensorsRows.calibrationRows(_paramExists)
     readonly property var   _shownCalibrationRows: _calibrationRows.filter(
         row => SensorsRows.calibrationRowShown(row, _rawValue) && _calibrationAllowed(row))
     readonly property var   _rowsNeedingCalibration: SensorsRows.rowsNeedingCalibration(_shownCalibrationRows, _rawValue)

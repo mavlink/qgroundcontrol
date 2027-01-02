@@ -10,8 +10,6 @@ TestCase {
     name: "PX4SensorsRowsTest"
 
     readonly property var _multiRotor: ({ multiRotor: true, fixedWing: false, vtol: false })
-    readonly property var _fixedWing:  ({ multiRotor: false, fixedWing: true, vtol: false })
-    readonly property var _vtol:       ({ multiRotor: false, fixedWing: false, vtol: true })
 
     readonly property var _allParams: ConfigRows.allParams(Rows.sensorRows()).concat([
         "CAL_MAG0_ID", "CAL_MAG1_ID", "CAL_MAG0_ROT", "CAL_MAG1_ROT", "CAL_MAG0_PRIO", "CAL_MAG1_PRIO",
@@ -48,24 +46,9 @@ TestCase {
         }
     }
 
-    function test_calibrationRows_vehicleRows_data() {
-        return [
-            { tag: "compassOnMultiRotor",     row: "compass",  vehicle: _multiRotor, shown: true },
-            { tag: "baroOnMultiRotor",        row: "baro",     vehicle: _multiRotor, shown: true },
-            { tag: "airspeedNotOnMultiRotor", row: "airspeed", vehicle: _multiRotor, shown: false },
-            { tag: "airspeedOnFixedWing",     row: "airspeed", vehicle: _fixedWing,  shown: true },
-            { tag: "airspeedOnVtol",          row: "airspeed", vehicle: _vtol,       shown: true },
-        ]
-    }
-
-    function test_calibrationRows_vehicleRows(data) {
-        var rows = Rows.calibrationRows(data.vehicle, _exists(_allParams))
-        compare(_rowById(rows, data.row) !== null, data.shown)
-    }
-
     // A row whose sensor ID parameter is not on the vehicle cannot be calibrated, others keep their available parameters
     function test_calibrationRows_dropsMissingParameters() {
-        var rows = Rows.calibrationRows(_multiRotor, _exists(["CAL_MAG0_ID", "SENS_MAG_AUTOROT", "CAL_ACC0_ID"]))
+        var rows = Rows.calibrationRows(_exists(["CAL_MAG0_ID", "SENS_MAG_AUTOROT", "CAL_ACC0_ID"]))
         compare(rows.map(function(row) { return row.id }), ["compass", "accel", "level"])
         compare(_rowById(rows, "compass").params, ["CAL_MAG0_ID", "SENS_MAG_AUTOROT"])
         compare(_rowById(rows, "compass").cells.map(function(cell) { return cell.param }), ["SENS_MAG_AUTOROT"])
@@ -82,7 +65,7 @@ TestCase {
     }
 
     function test_calibrationRowShown(data) {
-        var rows = Rows.calibrationRows(_fixedWing, _exists(_allParams))
+        var rows = Rows.calibrationRows(_exists(_allParams))
         compare(Rows.calibrationRowShown(_rowById(rows, data.row), _values(data.values)), data.shown)
     }
 
@@ -102,7 +85,7 @@ TestCase {
     }
 
     function test_calibrationState(data) {
-        var rows = Rows.calibrationRows(_fixedWing, _exists(_allParams))
+        var rows = Rows.calibrationRows(_exists(_allParams))
         compare(Rows.calibrationState(_rowById(rows, data.row), _values(data.values)), data.state)
     }
 
@@ -116,13 +99,13 @@ TestCase {
     }
 
     function test_calibrationEnabled_levelNeedsGyroAndAccel(data) {
-        var rows = Rows.calibrationRows(_multiRotor, _exists(_allParams))
+        var rows = Rows.calibrationRows(_exists(_allParams))
         compare(Rows.calibrationEnabled(_rowById(rows, "level"), rows, _values(data.values)), data.enabled)
         verify(Rows.calibrationEnabled(_rowById(rows, "gyro"), rows, _values(data.values)), "rows without requirements are always enabled")
     }
 
     function test_rowsNeedingCalibration() {
-        var rows = Rows.calibrationRows(_fixedWing, _exists(_allParams))
+        var rows = Rows.calibrationRows(_exists(_allParams))
         var values = { SYS_HAS_MAG: 1, CAL_MAG0_ID: 0, CAL_GYRO0_ID: 1, CAL_ACC0_ID: 1, CAL_BARO0_ID: 0, SENS_DPRES_OFF: 0 }
         compare(Rows.rowsNeedingCalibration(rows, _values(values)).map(function(row) { return row.id }), ["compass", "airspeed"])
 
@@ -206,18 +189,11 @@ TestCase {
                 ["CAL_GYRO0_ID", "CAL_ACC0_ID", "CAL_MAG0_ID", "CAL_MAG1_ID"])
     }
 
-    function test_visibleRows_airspeedRowsOnlyForFixedWingAndVtol_data() {
-        return [
-            { tag: "multiRotor", vehicle: _multiRotor, tubing: false, required: false },
-            { tag: "fixedWing",  vehicle: _fixedWing,  tubing: true,  required: true },
-            { tag: "vtol",       vehicle: _vtol,       tubing: true,  required: true },
-        ]
-    }
-
-    function test_visibleRows_airspeedRowsOnlyForFixedWingAndVtol(data) {
-        var rows = ConfigRows.visibleRows(Rows.sensorRows(), data.vehicle, _exists(_allParams))
-        compare(_rowById(rows, "airspeedTubing") !== null, data.tubing)
-        compare(_rowById(rows, "required").params.indexOf("SYS_HAS_NUM_ASPD") >= 0, data.required)
+    // A multirotor can have an airspeed sensor too (#3820)
+    function test_visibleRows_airspeedRowsOnMultiRotor() {
+        var rows = ConfigRows.visibleRows(Rows.sensorRows(), _multiRotor, _exists(_allParams))
+        verify(_rowById(rows, "airspeedTubing") !== null)
+        verify(_rowById(rows, "required").params.indexOf("SYS_HAS_NUM_ASPD") >= 0)
     }
 
     // Only the tube pressure drop model (2) uses the tube diameter
@@ -331,7 +307,7 @@ TestCase {
     }
 
     function test_calibrationRows_inlineRowsHaveAHintOrGps() {
-        var rows = Rows.calibrationRows(_multiRotor, _exists(_allParams)).filter(function(row) { return row.inline })
+        var rows = Rows.calibrationRows(_exists(_allParams)).filter(function(row) { return row.inline })
         compare(rows.map(function(row) { return row.id }).sort(), ["baro", "gyro", "level"])
         rows.forEach(function(row) { verify(row.gps === true || row.hint, row.id) })
     }
