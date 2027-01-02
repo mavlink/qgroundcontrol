@@ -86,7 +86,7 @@
   - [Log Viewer](qgc-user-guide/analyze_view/log_viewer.md)
   - [Log Download](qgc-user-guide/analyze_view/log_download.md)
   - [Replay Flight Data](qgc-user-guide/fly_view/replay_flight_data.md)
-  - [GeoTag Images (PX4)](qgc-user-guide/analyze_view/geotag_images.md)
+  - [GeoTag Images](qgc-user-guide/analyze_view/geotag_images.md)
   - [GNSS Receiver](qgc-user-guide/analyze_view/gnss_receiver.md)
   - [Video Recordings](qgc-user-guide/analyze_view/video_recordings.md)
   - [MAVLink Console (PX4)](qgc-user-guide/analyze_view/mavlink_console.md)

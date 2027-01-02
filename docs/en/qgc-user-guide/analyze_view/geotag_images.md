@@ -3,8 +3,8 @@
 The _GeoTag Images_ screen (**Analyze > GeoTag Images**) allows you to geotag images from a survey mission using information in the flight log.
 
 ::: info
-This feature only works with _PX4_ flight stack logs.
-ArduPilot is not supported.
+Both _PX4_ (`.ulg`) and _ArduPilot_ (`.bin`) logs are supported.
+The log must contain camera capture records: `camera_capture` for PX4 or `CAM` for ArduPilot.
 :::
 
 Select the log file, image directory and (optionally) output directory for geotagged images using the buttons provided.
