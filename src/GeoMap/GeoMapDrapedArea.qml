@@ -104,6 +104,7 @@ GeoMapItem {
                             fragmentShader: "shaders/flightpath.frag"
 
                             property real lineWidth: root.strokeWidth
+                            property real innerWidth: 0
                             property real screenFactor: root._camera ? root._camera.unitsPerPixelAtUnitDistance : 0
                             property color pathColor: root.strokeColor
                             property color highlightColor: root.strokeColor

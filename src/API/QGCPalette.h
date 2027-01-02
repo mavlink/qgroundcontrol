@@ -137,6 +137,7 @@ public:
     DEFINE_QGC_COLOR(terrainClearanceLow, setTerrainClearanceLow)
     DEFINE_QGC_COLOR(terrainClearanceUnchecked, setTerrainClearanceUnchecked)
     DEFINE_QGC_COLOR(terrainClearanceGround, setTerrainClearanceGround)
+    DEFINE_QGC_COLOR(mapMissionHidden, setMapMissionHidden)
     DEFINE_QGC_COLOR(brandPrimary, setBrandPrimary)
     DEFINE_QGC_COLOR(brandAccent, setBrandAccent)
     DEFINE_QGC_COLOR(colorGreen, setColorGreen)

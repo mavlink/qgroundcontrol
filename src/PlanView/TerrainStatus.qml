@@ -12,6 +12,7 @@ Rectangle {
     id: root
 
     required property var missionController
+    property MissionSight missionSight: null
     property real maximumHeight: Infinity
 
     /// Where the cursor is on the mission, invalid without one
@@ -260,6 +261,8 @@ Rectangle {
         anchors.rightMargin: ScreenTools.defaultFontPixelWidth * 2
         visible: !noTerrainLabel.visible
         terrainProfile: root._profile
+        missionSight: root.missionSight
+        sightColor: qgcPal.mapMissionHidden
         showAltitudes: root._showProfile
         // Hugs the ground too closely to tell the two apart in a low profile
         showMinimumLine: !root._showProfile || root.height > root._minimumHeight * 1.5

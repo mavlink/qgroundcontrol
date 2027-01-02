@@ -8,6 +8,7 @@
 // width stays constant on screen. UV0.y is the highlight flag (see
 // FlightPathGeometry).
 VARYING float vHighlight;
+VARYING vec2 vSide;
 
 void MAIN()
 {
@@ -15,6 +16,10 @@ void MAIN()
     vec3 worldCenter = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     vec3 viewVec = worldCenter - CAMERA_POSITION;
     float dist = length(viewVec);
+    // The side and 1, both in proportion to the width here: along a segment
+    // that leads away from the camera only their ratio is the place across
+    // the ribbon, as the ribbon is wider in the scene the farther it is away
+    vSide = vec2(UV0.x, 1.0) * dist;
     float unitsPerPixel = screenFactor * dist;
     // Model-space directions transform with the model matrix (this also
     // flattens vertical ones along with the terrain in 2D mode). Across a

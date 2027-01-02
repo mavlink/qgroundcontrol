@@ -25,14 +25,14 @@ AbstractButton {
 
     background: Rectangle {
         radius:         ScreenTools.defaultBorderRadius
-        color:          control.pressed ? qgcPal.accentSubtle : qgcPal.windowCard
+        color:          control.pressed ? qgcPal.accentSubtle : (control.checked ? qgcPal.accent : qgcPal.windowCard)
         border.color:   control.hovered || control.pressed ? qgcPal.accent : qgcPal.borderSubtle
     }
 
     contentItem: QGCColoredImage {
         source:             control.iconSource
         rotation:           control.iconRotation
-        color:              control.danger ? qgcPal.colorRed : qgcPal.textPrimary
+        color:              control.danger ? qgcPal.colorRed : (control.checked && !control.pressed ? qgcPal.accentText : qgcPal.textPrimary)
         fillMode:           Image.PreserveAspectFit
         sourceSize.height:  height
     }

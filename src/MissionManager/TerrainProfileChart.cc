@@ -38,6 +38,30 @@ void TerrainProfileChart::setTerrainProfile(TerrainProfile* terrainProfile)
     _updateScale();
 }
 
+void TerrainProfileChart::setMissionSight(MissionSight* missionSight)
+{
+    if (missionSight == _missionSight) {
+        return;
+    }
+    if (_missionSight) {
+        disconnect(_missionSight, nullptr, this, nullptr);
+    }
+    _missionSight = missionSight;
+    if (_missionSight) {
+        connect(_missionSight, &MissionSight::resultChanged, this, [this] {
+            if (_showAltitudes) {
+                _updateScale();
+            }
+        });
+        connect(_missionSight, &QObject::destroyed, this, [this] {
+            emit missionSightChanged();
+            _updateScale();
+        });
+    }
+    emit missionSightChanged();
+    _updateScale();
+}
+
 // Of the whole mission, so that it doesn't change with the zoom
 void TerrainProfileChart::_updateScale()
 {
@@ -67,6 +91,10 @@ void TerrainProfileChart::_updateScale()
             const double room = std::max((highest - lowest) * 0.1, 1.0);
             minimumValue = lowest - room;
             maximumValue = highest + room;
+            if (_missionSight && (_missionSight->maxSightAltitude() > highest)) {
+                // A nearby obstruction can put the sight line far above the route. Keep at least half the chart for the flight.
+                maximumValue = std::min(_missionSight->maxSightAltitude() + room, maximumValue + (maximumValue - minimumValue));
+            }
         }
     } else {
         maximumValue = TerrainClearance::scaleTop(_terrainProfile->minimumClearance(), _terrainProfile->result().lowest, highest);
@@ -153,6 +181,9 @@ void TerrainProfileChart::paint(QPainter* painter)
     }
 
     _paintGround(painter);
+    if (_showAltitudes && _missionSight && (_missionSight->status() == MissionSight::Status::Ready)) {
+        _paintSight(painter);
+    }
     _paintMissing(painter);
 
     if (_showMinimumLine && _terrainProfile->clearanceSupported()) {
@@ -168,6 +199,42 @@ void TerrainProfileChart::paint(QPainter* painter)
     }
 
     _paintPath(painter);
+}
+
+void TerrainProfileChart::_paintSight(QPainter* painter) const
+{
+    const auto toChart = [this](const QPointF& point) { return QPointF(_xOf(point.x()), _yOf(point.y())); };
+    const QList<QPointF>& floor = _missionSight->floorProfile();
+    const QList<QPointF>& ground = _missionSight->groundProfile();
+    QPolygonF shadow;
+    shadow.reserve(floor.size() + ground.size());
+    for (const QPointF& point : floor) {
+        shadow.append(toChart(point));
+    }
+    for (auto it = ground.crbegin(); it != ground.crend(); ++it) {
+        shadow.append(toChart(*it));
+    }
+
+    painter->save();
+    QColor shade = _sightColor;
+    shade.setAlphaF(0.3f);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(shade);
+    painter->drawPolygon(shadow);
+
+    // Wider than the flight line. Its clearance and collision colors are drawn down the middle afterwards.
+    painter->setPen(QPen(_sightColor, 3 * _lineWidth, Qt::SolidLine, Qt::FlatCap, Qt::RoundJoin));
+    QPolygonF stretch;
+    for (const QPointF& point : _missionSight->hiddenProfile()) {
+        if (std::isnan(point.y())) {
+            painter->drawPolyline(stretch);
+            stretch.clear();
+        } else {
+            stretch.append(toChart(point));
+        }
+    }
+    painter->drawPolyline(stretch);
+    painter->restore();
 }
 
 void TerrainProfileChart::_paintGround(QPainter* painter) const

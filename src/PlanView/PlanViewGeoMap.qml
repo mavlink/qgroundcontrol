@@ -14,6 +14,7 @@ import QGroundControl.GeoMap
 /// clicking it, and the selected fence and the breach return point can be edited. The area of the current Survey and
 /// the structure polygon of the current Structure Scan are edited with the polygon tools and the centerline of the
 /// current Corridor Scan with the polyline tools. Placing a landing pattern is not supported on this map yet.
+/// While missionSight is enabled, the stretches of the mission that the terrain hides are marked.
 /// The 2D/3D mode and the tilt the map is left in are saved as Plan View settings. The heading is shared with the other
 /// views, like the position and zoom (see GeoMapView).
 GeoMapView {
@@ -28,6 +29,7 @@ GeoMapView {
     property bool rallyInteractive: false                      ///< Rally points can be selected and the current one dragged
     property real fenceOpacity: 1                              ///< Dims the fence while another layer is edited
     property bool fenceInteractive: false                      ///< The selected fence can be edited on the map
+    property MissionSight missionSight: null                   ///< What the terrain hides of the mission, null: not shown
 
     /// Place on the mission which the terrain panel's cursor is at, invalid without one
     property var terrainCursorCoordinate: QtPositioning.coordinate()
@@ -177,6 +179,7 @@ GeoMapView {
     }
 
     GeoMapMissionPath {
+        id: missionPath
         objectName: "geoMapMissionPath"
         scene: root.scene
         surfaceModel: root.surfaceModel
@@ -238,6 +241,24 @@ GeoMapView {
                 border.color: "white"
                 border.width: parent.border.width - 2
             }
+        }
+    }
+
+    // The stretches of the mission that the terrain hides, on both sides of the mission path
+    Loader {
+        active: !!root.missionSight && root.missionSight.enabled
+
+        sourceComponent: GeoMapPathRibbon {
+            objectName: "planView_sightHiddenRibbon"
+            scene: root.scene
+            surfaceModel: root.surfaceModel
+            coordinates: root.missionSight.hiddenPath
+            visible: coordinates.length > 0
+            lineWidth: missionPath.lineWidth * 4
+            // Half a pixel of overlap on each side, so that no ground shows between the two
+            innerWidth: missionPath.lineWidth - 1
+            lineColor: QGroundControl.globalPalette.mapMissionHidden
+            node3DOpacity: root.missionOpacity
         }
     }
 

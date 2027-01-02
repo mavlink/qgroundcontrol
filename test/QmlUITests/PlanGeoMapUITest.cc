@@ -9,18 +9,25 @@
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QSharedPointer>
 #include <QtCore/QVariant>
 #include <QtCore/QVariantList>
 #include <QtCore/QVariantMap>
+#include <QtCore/QtMath>
 #include <QtCore/QtNumeric>
+#include <QtGui/QColor>
+#include <QtGui/QImage>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQml/QJSValue>
 #include <QtQuick/QQuickItem>
+#include <QtQuick/QQuickItemGrabResult>
 #include <QtQuick/QQuickWindow>
+#include <QtQuickTest/quicktest.h>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
 #include "AppSettings.h"
+#include "BaseClasses/TerrainTest.h"
 #include "CameraSection.h"
 #include "Fact.h"
 #include "FlightPathGeometry.h"
@@ -29,6 +36,7 @@
 #include "LandingComplexItem.h"
 #include "MapPositionTracker.h"
 #include "MissionController.h"
+#include "MissionSight.h"
 #include "MockLink.h"
 #include "PlanMasterController.h"
 #include "PlanViewSettings.h"
@@ -40,6 +48,7 @@
 #include "RallyPointController.h"
 #include "SettingsManager.h"
 #include "SimpleMissionItem.h"
+#include "UnitsSettings.h"
 #include "Vehicle.h"
 #include "VisualMissionItem.h"
 
@@ -60,6 +69,13 @@ using PlanPanelUI::setOfflineVehicle;
 const char* kHomeMarker = "planView_homeMarker";
 const char* kCircleRadiusHandle = "geoMapCircleRadiusHandle";
 const char* kCircleRotationIndicator = "geoMapCircleRotationIndicator";
+const char* kSightButton = "planView_sightButton";
+const char* kSightPanel = "planView_sightPanel";
+const char* kSightHiddenLabel = "planView_sightHiddenLabel";
+const char* kSightHiddenRibbon = "planView_sightHiddenRibbon";
+const char* kSightClimbLabel = "planView_sightClimbLabel";
+const char* kSightMessageLabel = "planView_sightMessageLabel";
+const char* kSightUncheckedLabel = "planView_sightUncheckedLabel";
 
 // The home pin stands on its tip, under the marker of a takeoff from home: a point in its head, clear of that marker
 constexpr qreal kHomeMarkerHeadFractionY = 0.25;
@@ -93,6 +109,68 @@ QString geoMapMarkerLabelText(QQuickItem* map, const QObject* item)
         }
     }
     return QString();
+}
+
+/// A place given in meters from the middle of the hill of the test terrain, which is the upper half of a sphere
+QGeoCoordinate nearHill(double east, double north)
+{
+    return UnitTestTerrainData::hillRegion.center().atDistanceAndAzimuth(north, 0).atDistanceAndAzimuth(east, 90);
+}
+
+/// A takeoff, a leg past the hill in full view of the home position, and a leg behind the hill. 5242 m, 100 m above home.
+bool insertMissionBehindHill(MissionController* controller)
+{
+    const bool pastHill = controller->insertTakeoffItem(controller->plannedHomePosition(), 1) && controller->insertSimpleMissionItem(nearHill(-1060, 1500), 2);
+    return pastHill && controller->insertSimpleMissionItem(nearHill(1000, 1500), 3);
+}
+
+/// Waits until the leg behind the hill is found to be hidden: 731 m on both sides of its middle, where the line to it from
+/// the eyes of somebody at home touches the sphere. The checked points are 19 m apart, so either end can be off by that much.
+bool waitForHiddenLeg(const MissionSight* sight)
+{
+    const auto isHidden = [sight] { return !sight->busy() && (qAbs(sight->hiddenDistance() - 1463.0) <= 40.0); };
+    return UnitTest::waitForCondition(isHidden, TestTimeout::longMs(), QStringLiteral("leg behind the hill hidden"));
+}
+
+/// Raises the mission of insertMissionBehindHill() to so many meters below the altitude from which all of it is in sight
+bool raiseMission(MissionController* controller, const MissionSight* sight, double belowSight)
+{
+    for (int i = 1; i <= 3; i++) {
+        Fact* const altitude = controller->visualItems()->value<SimpleMissionItem*>(i)->altitude();
+        altitude->setRawValue(altitude->rawValue().toDouble() + sight->climbNeeded() - belowSight);
+    }
+    const auto isRaised = [sight, belowSight] { return !sight->busy() && (qAbs(sight->climbNeeded() - qMax(0.0, belowSight)) < 0.4); };
+    return UnitTest::waitForCondition(isRaised, TestTimeout::longMs(), QStringLiteral("mission raised"));
+}
+
+/// Waits until a terrain profile shows what is hidden, the magenta line and the shaded area, or does not. In other units
+/// than those of the chart the area would be a third as wide.
+bool verifyProfile(QQuickItem* profile, bool hiddenShown)
+{
+    const auto showsHidden = [profile, hiddenShown] {
+        const QSharedPointer<QQuickItemGrabResult> result = profile->grabToImage();
+        if (!result || !QSignalSpy(result.get(), &QQuickItemGrabResult::ready).wait(TestTimeout::shortMs())) {
+            return false;
+        }
+        // The chart has a transparent background. Its fill and line have the same RGB but different opacity.
+        const QImage image = result->image().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        if (image.isNull()) {
+            return false;
+        }
+        int linePixels = 0;
+        int areaPixels = 0;
+        for (int y = 0; y < image.height(); y++) {
+            for (int x = 0; x < image.width(); x++) {
+                const QRgb pixel = image.pixel(x, y);
+                const int magenta = qMin(qRed(pixel), qBlue(pixel)) - qGreen(pixel);
+                linePixels += (magenta >= 130) ? 1 : 0;
+                areaPixels += ((magenta >= 30) && (magenta < 100)) ? 1 : 0;
+            }
+        }
+        const double pixels = image.width() * image.height();
+        return ((linePixels / pixels > 0.005) == hiddenShown) && ((areaPixels / pixels > 0.1) == hiddenShown);
+    };
+    return UnitTest::waitForCondition(showsHidden, TestTimeout::longMs(), QStringLiteral("hidden stretch in the profile: %1").arg(hiddenShown));
 }
 
 }  // namespace
@@ -1391,4 +1469,179 @@ void PlanGeoMapUITest::_testGeoMapCameraModeAndTiltSavedOnceSettled()
     camera->setTilt(kClosingTilt);
     stopUI();
     QCOMPARE(tiltFact->rawValue().toDouble(), kClosingTilt);
+}
+
+void PlanGeoMapUITest::_openMissionTabAtHill(MissionSight*& sight)
+{
+    SettingsManager::instance()->appSettings()->defaultMissionItemAltitude()->setRawValue(100.0);
+    QVERIFY_NO_FAILURE(_startPlanPanel());
+
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    // West of the map center, as the panel covers the east of the map
+    QVERIFY(map->setProperty("zoomLevel", 13.5));
+    QVERIFY(map->setProperty("center", QVariant::fromValue(nearHill(900, 0))));
+
+    MissionController* const controller = planView().missionController();
+    QVERIFY(controller);
+    controller->setHomePosition(nearHill(0, -1500));
+    // The altitudes of the mission build on it
+    QVERIFY(waitForCondition([&] { return controller->plannedHomePosition().altitude() == UnitTestTerrainData::Flat10Region::amslElevation; }, TestTimeout::longMs(),
+                             QStringLiteral("home altitude from the terrain")));
+    QVERIFY2(planView().selectTab(QStringLiteral("mission")), "Failed to open the Mission tab");
+
+    QQuickItem* const plan = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
+    QVERIFY(plan);
+    sight = plan->findChild<MissionSight*>();
+    QVERIFY2(sight, "The Plan view has no MissionSight");
+}
+
+void PlanGeoMapUITest::_testLineOfSightShowsWhatTheTerrainHides()
+{
+    MissionSight* sight = nullptr;
+    QVERIFY_NO_FAILURE(_openMissionTabAtHill(sight));
+    QVERIFY(!sight->enabled());
+    QVERIFY(verifyVisibility(QLatin1String(kSightPanel), false, QStringLiteral("before it is switched on")));
+    QVERIFY2(clickButton(QLatin1String(kSightButton)), "Failed to switch the line of sight on");
+    QVERIFY(verifyText(QLatin1String(kSightMessageLabel), QStringLiteral("Add waypoints to see what the terrain hides."), QStringLiteral("without a mission")));
+
+    QVERIFY(insertMissionBehindHill(planView().missionController()));
+    QVERIFY(waitForHiddenLeg(sight));
+    const QString behindHill = QStringLiteral("behind the hill");
+    const QString noteLabel = QStringLiteral("planView_sightNoteLabel");
+    const QString limitsLabel = QStringLiteral("planView_sightLimitsLabel");
+    QVERIFY(verifyText(noteLabel, QStringLiteral("Trees and buildings near you can hide much more, so look around on site."), behindHill));
+    QVERIFY(verifyText(limitsLabel, QStringLiteral("Radio quality, how far you can see and height limits are not checked."), behindHill));
+    QVERIFY(verifyVisibility(QLatin1String(kSightMessageLabel), false, behindHill));
+    QVERIFY(verifyVisibility(QLatin1String(kSightHiddenRibbon), true, behindHill));
+
+    // Lengths and heights have units of their own. 27.6% are hidden, by the terrain alone.
+    planViewSettings()->terrainStatusShowProfile()->setRawValue(true);
+    QQuickItem* const profile = findVisibleItem(_rootItem, QStringLiteral("terrainStatus_chart"));
+    QVERIFY(profile);
+    QTRY_VERIFY_WITH_TIMEOUT(profile->property("showAltitudes").toBool(), TestTimeout::mediumMs());
+    UnitsSettings* const unitsSettings = SettingsManager::instance()->unitsSettings();
+    unitsSettings->horizontalDistanceUnits()->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
+    unitsSettings->verticalDistanceUnits()->setRawValue(UnitsSettings::VerticalDistanceUnitsFeet);
+    const QString hiddenMeters = QStringLiteral("Hidden from Home: at least 27% (%1 m)").arg(qFloor(sight->hiddenDistance()));
+    QVERIFY(verifyText(QLatin1String(kSightHiddenLabel), hiddenMeters, QStringLiteral("lengths in meters")));
+    QVERIFY(verifyText(QLatin1String(kSightClimbLabel), QStringLiteral("Climb needed: more than 393 ft"), QStringLiteral("heights in feet")));
+    QVERIFY(verifyProfile(profile, true));
+    unitsSettings->horizontalDistanceUnits()->setRawValue(UnitsSettings::HorizontalDistanceUnitsFeet);
+    unitsSettings->verticalDistanceUnits()->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
+    const QString hiddenFeet = QStringLiteral("Hidden from Home: at least 27% (%1 ft)").arg(qFloor(sight->hiddenDistance() / 0.3048));
+    QVERIFY(verifyText(QLatin1String(kSightHiddenLabel), hiddenFeet, QStringLiteral("lengths in feet")));
+    QVERIFY(verifyText(QLatin1String(kSightClimbLabel), QStringLiteral("Climb needed: more than 120 m"), QStringLiteral("heights in meters")));
+    QVERIFY(verifyProfile(profile, true));
+
+    QVERIFY(raiseMission(planView().missionController(), sight, 49.5));
+    QVERIFY(verifyText(QLatin1String(kSightClimbLabel), QStringLiteral("Climb needed: at least 50 m"), QStringLiteral("a little too low")));
+    QVERIFY(raiseMission(planView().missionController(), sight, -10));
+    QVERIFY(verifyText(QLatin1String(kSightHiddenLabel), QStringLiteral("Only the terrain was checked. It hides nothing from Home."), QStringLiteral("in sight")));
+    QVERIFY(verifyVisibility(QLatin1String(kSightClimbLabel), false, QStringLiteral("in sight")));
+    QVERIFY(verifyVisibility(QLatin1String(kSightHiddenRibbon), false, QStringLiteral("in sight")));
+
+    planViewSettings()->sightObserverHeight()->setRawValue(50.0);
+    QCOMPARE(sight->observerHeight(), 50.0);
+
+    QVERIFY2(clickButton(QLatin1String(kSightButton)), "Failed to switch the line of sight off");
+    QVERIFY(verifyVisibility(QLatin1String(kSightPanel), false, QStringLiteral("switched off")));
+    QVERIFY(verifyProfile(profile, false));
+}
+
+void PlanGeoMapUITest::_testLineOfSightPutsTheUncheckedPartFirst_data()
+{
+    QTest::addColumn<double>("unknownDistance");
+    QTest::addColumn<QString>("uncheckedText");
+    QTest::addColumn<bool>("firstBesideHidden");
+
+    // Beside 5242 m that are known
+    QTest::newRow("small part") << 200.0 << QStringLiteral("Not checked: 4%") << false;
+    QTest::newRow("large part") << 2200.0 << QStringLiteral("Not checked: 30%") << true;
+}
+
+// Without it the result would look like that of the whole mission. That matters most when nothing is hidden.
+void PlanGeoMapUITest::_testLineOfSightPutsTheUncheckedPartFirst()
+{
+    QFETCH(const double, unknownDistance);
+    QFETCH(const QString, uncheckedText);
+    QFETCH(const bool, firstBesideHidden);
+
+    MissionSight* sight = nullptr;
+    QVERIFY_NO_FAILURE(_openMissionTabAtHill(sight));
+    QVERIFY(insertMissionBehindHill(planView().missionController()));
+    // The altitude of a fourth waypoint waits for terrain, which leaves the way to it unknown
+    QVERIFY(planView().missionController()->insertSimpleMissionItem(nearHill(1000 + unknownDistance, 1500), 4));
+    auto* const waypoint = planView().missionController()->visualItems()->value<SimpleMissionItem*>(4);
+    waypoint->setAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain);
+    QVERIFY(waitForCondition([&] { return !qIsNaN(waypoint->amslEntryAlt()); }, TestTimeout::longMs(), QStringLiteral("altitude above the terrain")));
+    QVERIFY(QMetaObject::invokeMethod(waypoint, "_terrainHeightsReceived", Q_ARG(TerrainHeights, TerrainHeights())));
+    QVERIFY(qIsNaN(waypoint->amslEntryAlt()));
+
+    // Once both are in view and laid out
+    const auto isUncheckedFirst = [this] {
+        const QPointF unchecked = findVisibleItem(_rootItem, QLatin1String(kSightUncheckedLabel))->mapToScene(QPointF(0, 0));
+        const QPointF hidden = findVisibleItem(_rootItem, QLatin1String(kSightHiddenLabel))->mapToScene(QPointF(0, 0));
+        return (unchecked.y() < hidden.y()) || ((unchecked.y() == hidden.y()) && (unchecked.x() < hidden.x()));
+    };
+
+    QVERIFY2(clickButton(QLatin1String(kSightButton)), "Failed to switch the line of sight on");
+    QVERIFY(waitForHiddenLeg(sight));
+    QVERIFY(verifyText(QLatin1String(kSightUncheckedLabel), uncheckedText, QStringLiteral("a part hidden")));
+    QVERIFY(QQuickTest::qWaitForPolish(_window, TestTimeout::mediumMs()));
+    QCOMPARE(isUncheckedFirst(), firstBesideHidden);
+
+    QVERIFY(raiseMission(planView().missionController(), sight, -10));
+    QVERIFY(verifyText(QLatin1String(kSightHiddenLabel), QStringLiteral("Terrain hides nothing of the rest"), QStringLiteral("nothing hidden")));
+    QVERIFY(verifyText(QLatin1String(kSightUncheckedLabel), uncheckedText, QStringLiteral("nothing hidden")));
+    QVERIFY(QQuickTest::qWaitForPolish(_window, TestTimeout::mediumMs()));
+    QVERIFY(isUncheckedFirst());
+}
+
+// Otherwise a second tap would reach the map, and add a waypoint while that tool is on
+void PlanGeoMapUITest::_testLineOfSightButtonStaysUnderTheFinger()
+{
+    MissionSight* sight = nullptr;
+    QVERIFY_NO_FAILURE(_openMissionTabAtHill(sight));
+    QVERIFY(insertMissionBehindHill(planView().missionController()));
+    QQuickItem* const button = findVisibleItem(_rootItem, QLatin1String(kSightButton));
+    const QQuickItem* const profile = findVisibleItem(_rootItem, QStringLiteral("planView_terrainStatus"));
+    const QQuickItem* const lowestTool = findVisibleItem(_rootItem, QStringLiteral("planToolStrip_landButton"));
+    QVERIFY(button && profile && lowestTool);
+    QVERIFY(QQuickTest::qWaitForPolish(_window, TestTimeout::mediumMs()));
+
+    // A window with less room between the tools and the terrain profile than the panel takes
+    const qreal room = profile->mapToScene(QPointF(0, 0)).y() - lowestTool->mapToScene(QPointF(0, lowestTool->height())).y();
+    const int windowHeight = qRound(_window->height() - room + (button->height() / 2.0));
+    _window->resize(_window->width(), windowHeight);
+    QTRY_COMPARE_WITH_TIMEOUT(_rootItem->height(), windowHeight, TestTimeout::shortMs());
+    QVERIFY(waitForItemReady(button, QLatin1String(kSightButton)));
+
+    const QPoint finger = button->mapToScene(QPointF(button->width() / 2.0, button->height() / 2.0)).toPoint();
+    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, finger);
+    QVERIFY(sight->enabled());
+    QVERIFY(waitForHiddenLeg(sight));
+    QVERIFY(verifyVisibility(QLatin1String(kSightHiddenLabel), true, QStringLiteral("switched on")));
+    QVERIFY(QQuickTest::qWaitForPolish(_window, TestTimeout::mediumMs()));
+    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, finger);
+    QVERIFY2(!sight->enabled(), "The button moved away");
+}
+
+void PlanGeoMapUITest::_testLineOfSightIsForVehiclesThatFly()
+{
+    MissionSight* sight = nullptr;
+    QVERIFY_NO_FAILURE(_openMissionTabAtHill(sight));
+    QVERIFY2(clickButton(QLatin1String(kSightButton)), "Failed to switch the line of sight on");
+    QVERIFY(sight->enabled());
+
+    Fact* const vehicleClass = SettingsManager::instance()->appSettings()->offlineEditingVehicleClass();
+    for (const auto groundOrWater : {QGCMAVLink::VehicleClassRoverBoat, QGCMAVLink::VehicleClassSub}) {
+        const QString context = QGCMAVLink::vehicleClassToUserVisibleString(groundOrWater);
+        vehicleClass->setRawValue(groundOrWater);
+        QVERIFY(verifyVisibility(QLatin1String(kSightButton), false, context));
+        QVERIFY(verifyVisibility(QLatin1String(kSightPanel), false, context));
+        QVERIFY2(!sight->enabled(), qPrintable(context));
+    }
+    vehicleClass->setRawValue(QGCMAVLink::VehicleClassMultiRotor);
+    QVERIFY(verifyVisibility(QLatin1String(kSightButton), true, QStringLiteral("multicopter")));
 }

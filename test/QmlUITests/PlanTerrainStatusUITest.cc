@@ -19,6 +19,7 @@
 #include "GeoMapCamera.h"
 #include "LandingComplexItem.h"
 #include "MissionController.h"
+#include "MissionSight.h"
 #include "PlanViewSettings.h"
 #include "QGCFileDialogController.h"
 #include "QGCMAVLink.h"
@@ -381,6 +382,36 @@ void PlanTerrainStatusUITest::_editsAreFollowed()
     QTRY_VERIFY_WITH_TIMEOUT(marksNothing(), TestTimeout::mediumMs());
 }
 
+void PlanTerrainStatusUITest::_sightKeepsTheTerrainWarningInBothViews()
+{
+    QVERIFY_NO_FAILURE(_loadHillMission());
+    QGeoCoordinate home = TerrainTest::hillRegion().center().atDistanceAndAzimuth(kLegLength * 1.5, 270);
+    home.setAltitude(UnitTestTerrainData::Flat10Region::amslElevation);
+    planView().missionController()->setHomePosition(home);
+
+    const auto warns = [this] { return _headlineKinds().contains(QStringLiteral("hit")) && !_coloredSegments(TerrainClearance::Level::Hit).isEmpty(); };
+    QTRY_VERIFY_WITH_TIMEOUT(warns(), TestTimeout::longMs());
+    const auto hit = _coloredSegments(TerrainClearance::Level::Hit);
+    QQuickItem* const chart = findVisibleItem(_rootItem, kPanel);
+    QVERIFY(chart);
+    MissionSight* const sight = chart->property("missionSight").value<MissionSight*>();
+    QVERIFY(sight);
+    QVERIFY(clickButton(QStringLiteral("planView_sightButton")));
+    QTRY_VERIFY_WITH_TIMEOUT(!sight->busy() && (sight->hiddenDistance() > 0), TestTimeout::longMs());
+
+    Fact* const showProfile = SettingsManager::instance()->planViewSettings()->terrainStatusShowProfile();
+    for (const bool altitudes : {true, false}) {
+        showProfile->setRawValue(altitudes);
+        QTRY_COMPARE_WITH_TIMEOUT(chart->property("showAltitudes").toBool(), altitudes, TestTimeout::mediumMs());
+        QVERIFY(warns());
+        QCOMPARE(_coloredSegments(TerrainClearance::Level::Hit), hit);
+    }
+    QVERIFY(clickButton(QStringLiteral("planView_sightButton")));
+    QVERIFY(!sight->enabled());
+    QVERIFY(warns());
+    QCOMPARE(_coloredSegments(TerrainClearance::Level::Hit), hit);
+}
+
 void PlanTerrainStatusUITest::_roverHasNoClearance()
 {
     QVERIFY_NO_FAILURE(_openMonumentValleyPlan(QStringLiteral("rover")));
@@ -490,8 +521,11 @@ void PlanTerrainStatusUITest::_patternAreaKeepsItsColor()
     PlanPanelUI::setSquareArea(polygon, hill, 200);
     QTRY_VERIFY_WITH_TIMEOUT(polygon->showAltColor(), TestTimeout::longMs());
 
+    QQuickItem* const plan = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
+    QVERIFY(plan);
+    // The asynchronous loader exposes the item before onLoaded binds Plan View's collision policy.
     QQuickItem* visuals = nullptr;
-    QTRY_VERIFY_WITH_TIMEOUT((visuals = findItem(_rootItem, visualsName)), TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT((visuals = findItem(plan, visualsName)) && (visuals->property("areaShowsTerrainCollision") == QVariant(false)), TestTimeout::mediumMs());
     QGCPalette palette;
     QVERIFY(hasFillColor(visuals, palette.surveyPolygonInterior()));
     QVERIFY(!hasFillColor(visuals, palette.surveyPolygonTerrainCollision()));

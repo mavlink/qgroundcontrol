@@ -58,6 +58,34 @@
             "keywords": "vtol transition"
         },
         {
+            "name": "sightObserverHeight",
+            "shortDesc": "How high your eyes or your antenna are above the ground. The line of sight check looks from there.",
+            "type": "double",
+            "default": 2,
+            "units": "vertical m",
+            "min": 0,
+            "max": 100,
+            "decimalPlaces": 1,
+            "label": "Eye height for the line of sight check",
+            "keywords": "line of sight,eye height,antenna"
+        },
+        {
+            "name": "sightUseObstacles",
+            "shortDesc": "Use local tree and building heights for the line of sight check. Areas without coverage remain unchecked.",
+            "type": "bool",
+            "default": false,
+            "label": "Include trees and buildings",
+            "keywords": "line of sight,trees,buildings,canopy,roofs"
+        },
+        {
+            "name": "sightObstacleFolder",
+            "shortDesc": "Choose the folder containing coverage.json and the height tiles.",
+            "type": "string",
+            "default": "",
+            "label": "Tree and building data folder",
+            "keywords": "line of sight,trees,buildings,offline"
+        },
+        {
             "name": "geoMapCameraMode",
             "shortDesc": "2D or 3D mode the GeoMap engine Plan View map was last left in.",
             "type": "uint32",

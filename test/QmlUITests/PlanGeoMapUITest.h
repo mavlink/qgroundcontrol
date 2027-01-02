@@ -2,6 +2,8 @@
 
 #include "PlanPanelUITestBase.h"
 
+class MissionSight;
+
 /// UI test for the mission markers, paths, loiter circles and camera of the Plan View map. Tests are offline unless they connect a MockLink.
 class PlanGeoMapUITest : public PlanPanelUITestBase
 {
@@ -40,7 +42,14 @@ private slots:
     void _testGeoMapCameraModeAndTiltRestoredAtStartup_data();
     void _testGeoMapCameraModeAndTiltRestoredAtStartup();
     void _testGeoMapCameraModeAndTiltSavedOnceSettled();
+    void _testLineOfSightShowsWhatTheTerrainHides();
+    void _testLineOfSightPutsTheUncheckedPartFirst_data();
+    void _testLineOfSightPutsTheUncheckedPartFirst();
+    void _testLineOfSightButtonStaysUnderTheFinger();
+    void _testLineOfSightIsForVehiclesThatFly();
 
 private:
     void _dragMarker(bool homeMarker);
+    /// Opens the Mission tab with the hill of the test terrain in view and the home position south of it
+    void _openMissionTabAtHill(MissionSight*& sight);
 };

@@ -586,7 +586,7 @@ void TransectStyleComplexItem::_updateFlightPathSegmentAltitudes()
         segment->setCoord2AMSLAlt(surveyAlt);
     }
 
-    _missionController->recalcTerrainProfile();
+    emit _missionController->recalcTerrainProfile();
 }
 
 void TransectStyleComplexItem::_queryTransectsPathHeightInfo(void)

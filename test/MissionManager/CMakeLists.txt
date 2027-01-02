@@ -100,6 +100,7 @@ add_qgc_test_suites(
     MissionControllerTakeoffTest
     MissionControllerTest
     MissionManagerTest
+    MissionSightTest
     PlanMasterControllerTest
     TerrainProfileTest
     LABELS Integration MissionManager
