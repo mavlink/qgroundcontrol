@@ -27,6 +27,8 @@ private slots:
     void _testCommandChangeCoordinateCarryOver();
     void _additionalTimeDelayIsHoldTime_data();
     void _additionalTimeDelayIsHoldTime();
+    void _loiterRadiusShownWhenEditable_data();
+    void _loiterRadiusShownWhenEditable();
     void _testCameraSectionDirty();
     void _testSpeedSectionDirty();
     void _testCameraSection();

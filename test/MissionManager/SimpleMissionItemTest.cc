@@ -270,6 +270,60 @@ void SimpleMissionItemTest::_additionalTimeDelayIsHoldTime()
     QCOMPARE(delaySpy.count(), holds ? 1 : 0);
 }
 
+void SimpleMissionItemTest::_loiterRadiusShownWhenEditable_data()
+{
+    QTest::addColumn<MAV_AUTOPILOT>("autopilot");
+    QTest::addColumn<MAV_TYPE>("vehicleType");
+    QTest::addColumn<int>("command");
+    QTest::addColumn<bool>("multicopterMode");
+    QTest::addColumn<bool>("shown");
+
+    // mavlink/qgroundcontrol#4204
+    QTest::newRow("ArduCopter loiterTurns") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_QUADROTOR << static_cast<int>(MAV_CMD_NAV_LOITER_TURNS) << false << true;
+    QTest::newRow("ArduCopter loiterTime") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_QUADROTOR << static_cast<int>(MAV_CMD_NAV_LOITER_TIME) << false << false;
+    QTest::newRow("ArduCopter loiterUnlim") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_QUADROTOR << static_cast<int>(MAV_CMD_NAV_LOITER_UNLIM) << false << false;
+    QTest::newRow("Betaflight loiterTurns") << MAV_AUTOPILOT_BETAFLIGHT << MAV_TYPE_QUADROTOR << static_cast<int>(MAV_CMD_NAV_LOITER_TURNS) << false << false;
+    QTest::newRow("Betaflight fixedWing loiterTurns") << MAV_AUTOPILOT_BETAFLIGHT << MAV_TYPE_FIXED_WING << static_cast<int>(MAV_CMD_NAV_LOITER_TURNS) << false << false;
+    QTest::newRow("PX4 multirotor loiterTime") << MAV_AUTOPILOT_PX4 << MAV_TYPE_QUADROTOR << static_cast<int>(MAV_CMD_NAV_LOITER_TIME) << false << false;
+    QTest::newRow("ArduPlane loiterTime") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_FIXED_WING << static_cast<int>(MAV_CMD_NAV_LOITER_TIME) << false << false;
+    QTest::newRow("PX4 fixedWing loiterTime") << MAV_AUTOPILOT_PX4 << MAV_TYPE_FIXED_WING << static_cast<int>(MAV_CMD_NAV_LOITER_TIME) << false << true;
+    // MC: after a transition to multicopter. ArduPlane still flies LOITER_TURNS as a fixed-wing loiter.
+    QTest::newRow("QuadPlane MC loiterTurns") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_VTOL_FIXEDROTOR << static_cast<int>(MAV_CMD_NAV_LOITER_TURNS) << true << true;
+    QTest::newRow("QuadPlane MC loiterUnlim") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_VTOL_FIXEDROTOR << static_cast<int>(MAV_CMD_NAV_LOITER_UNLIM) << true << false;
+    QTest::newRow("PX4 fixedWing loiterToAlt") << MAV_AUTOPILOT_PX4 << MAV_TYPE_FIXED_WING << static_cast<int>(MAV_CMD_NAV_LOITER_TO_ALT) << false << true;
+}
+
+void SimpleMissionItemTest::_loiterRadiusShownWhenEditable()
+{
+    QFETCH(MAV_AUTOPILOT, autopilot);
+    QFETCH(MAV_TYPE, vehicleType);
+    QFETCH(int, command);
+    QFETCH(bool, multicopterMode);
+    QFETCH(bool, shown);
+
+    if ((autopilot == MAV_AUTOPILOT_ARDUPILOTMEGA) && !apmFirmwareSupported()) {
+        QSKIP("ArduPilot support not registered in this build");
+    }
+    if ((autopilot == MAV_AUTOPILOT_BETAFLIGHT) && !betaflightFirmwareSupported()) {
+        QSKIP("Betaflight support not registered in this build");
+    }
+
+    PlanMasterController controller(autopilot, vehicleType);
+    SimpleMissionItem item(&controller, false /* flyView */, false /* forLoad */);
+    item.setCommand(command);
+    if (multicopterMode) {
+        MissionFlightStatus_t flightStatus{};
+        flightStatus.vtolMode = QGCMAVLink::VehicleClassMultiRotor;
+        flightStatus.gimbalYaw = qQNaN();
+        flightStatus.gimbalPitch = qQNaN();
+        QSignalSpy showLoiterRadiusSpy(&item, &SimpleMissionItem::showLoiterRadiusChanged);
+        item.setMissionFlightStatus(flightStatus);
+        QCOMPARE(showLoiterRadiusSpy.count(), 1);
+    }
+
+    QCOMPARE(item.showLoiterRadius(), shown);
+}
+
 void SimpleMissionItemTest::_testSignals()
 {
     MissionItem& missionItem = _simpleItem->missionItem();
