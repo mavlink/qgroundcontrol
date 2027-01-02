@@ -174,7 +174,7 @@ bool PX4FirmwarePlugin::isCapable(const Vehicle* vehicle, FirmwareCapabilities c
         available |= TakeoffVehicleCapability | GuidedTakeoffCapability | OrbitModeCapability;
     }
     if (vehicle->vtol()) {
-        available |= VTOLMulticopterTakeoffCapability;
+        available |= VTOLMulticopterTakeoffCapability | VTOLVerticalLandCapability;
     }
     if (vehicle->fixedWing()) {
         available |= TakeoffVehicleCapability | OrbitModeCapability;

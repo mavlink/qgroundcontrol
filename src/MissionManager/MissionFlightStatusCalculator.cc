@@ -1,11 +1,14 @@
 #include "MissionFlightStatusCalculator.h"
 
+#include <cmath>
+
 #include <QtMath>
 
 #include "AppSettings.h"
 #include "ComplexMissionItem.h"
 #include "FirmwarePlugin.h"
 #include "FlightPathSegment.h"
+#include "LandingComplexItem.h"
 #include "MissionSettingsItem.h"
 #include "PlanViewSettings.h"
 #include "QmlObjectListModel.h"
@@ -20,6 +23,9 @@ void MissionFlightStatusCalculator::reset(Vehicle* controllerVehicle, Vehicle* m
     _status.totalDistance = 0.0;
     _status.plannedDistance = 0.0;
     _status.maxTelemetryDistance = 0.0;
+    _status.minGradient = qQNaN();
+    _status.maxGradient = qQNaN();
+    _gradientRangeKnown = true;
     _status.totalTime = 0.0;
     _status.hoverTime = 0.0;
     _status.cruiseTime = 0.0;
@@ -71,6 +77,8 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
     bool linkStartToHome = false;
     bool foundRTL = false;
     bool pastLandCommand = false;
+    const VisualMissionItem* noCoordinateTakeoffItem = nullptr;  // ArduPilot
+    VisualMissionItem* lastNavTargetVI = lastFlyThroughVI;       // As lastFlyThroughVI, without condition gates
     double totalHorizontalDistance = 0;
 
     for (int i = 0; i < visualItems->count(); i++) {
@@ -135,6 +143,9 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
                         double takeoffTime = qAbs(altDifference) / appSettings->offlineEditingAscentSpeed()->rawValue().toDouble();
                         _addHoverTime(takeoffTime, 0, -1);
                     }
+                    if (!simpleItem->specifiesCoordinate()) {
+                        noCoordinateTakeoffItem = simpleItem;
+                    }
                 }
             }
 
@@ -142,9 +153,16 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
                 _addTimeDistance(controllerVehicle, _status.vtolMode == QGCMAVLink::VehicleClassMultiRotor, 0, 0, item->additionalTimeDelay(), 0, -1);
             }
 
+            // The climb or descent continues on course for an unknown distance before the next leg starts
+            if (simpleItem && simpleItem->mavCommand() == MAV_CMD_NAV_CONTINUE_AND_CHANGE_ALT && !pastLandCommand && _inForwardFlight(controllerVehicle)) {
+                _setGradientRangeUnknown();
+            }
+
             if (item->specifiesCoordinate()) {
                 if (!item->isStandaloneCoordinate()) {
                     firstCoordinateItem = false;
+                    // The vehicle passes a gate on its way to the next waypoint, whatever the altitude of the gate
+                    const bool isGate = simpleItem && simpleItem->mavCommand() == MAV_CMD_CONDITION_GATE;
 
                     // Update vehicle yaw assuming direction to next waypoint and/or mission item change
                     if (simpleItem) {
@@ -172,6 +190,17 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
                             item->setDistance(distance);
 
                             if (!pastLandCommand) {
+                                if (!isGate && (lastNavTargetVI != settingsItem || linkStartToHome)) {
+                                    double legAzimuth, legDistance, legAltDifference;
+                                    calcPrevWaypointValues(item, lastNavTargetVI, &legAzimuth, &legDistance, &legAltDifference);
+                                    if (!noCoordinateTakeoffItem || lastNavTargetVI != settingsItem) {
+                                        _updateGradientRange(controllerVehicle, item, legDistance, legAltDifference);
+                                    } else if (!controllerVehicle->fixedWing()) {
+                                        // The leg starts above home. A fixed wing climbs on its takeoff heading, so where its leg starts is unknown.
+                                        _updateGradientRange(controllerVehicle, item, legDistance, item->amslEntryAlt() - noCoordinateTakeoffItem->amslExitAlt());
+                                    }
+                                }
+
                                 // Calculate time/distance
                                 double hoverTime = distance / _status.hoverSpeed;
                                 double cruiseTime = distance / _status.cruiseSpeed;
@@ -217,6 +246,9 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
                     }
 
                     lastFlyThroughVI = item;
+                    if (!isGate) {
+                        lastNavTargetVI = item;
+                    }
                 }
             }
         }
@@ -349,6 +381,51 @@ double MissionFlightStatusCalculator::calcDistanceToHome(VisualMissionItem* curr
     QGeoCoordinate homeCoord = homeItem->exitCoordinate();
 
     return homeCoord.distanceTo(currentCoord);
+}
+
+bool MissionFlightStatusCalculator::_inForwardFlight(const Vehicle* controllerVehicle) const
+{
+    return controllerVehicle->fixedWing() || (controllerVehicle->vtol() && _status.vtolMode == QGCMAVLink::VehicleClassFixedWing);
+}
+
+void MissionFlightStatusCalculator::_setGradientRangeUnknown()
+{
+    _gradientRangeKnown = false;
+    _status.minGradient = qQNaN();
+    _status.maxGradient = qQNaN();
+}
+
+void MissionFlightStatusCalculator::_updateGradientRange(Vehicle* controllerVehicle, const VisualMissionItem* item, double distance, double altDifference)
+{
+    if (!_gradientRangeKnown || !_inForwardFlight(controllerVehicle) || distance <= 0.0) {
+        return;
+    }
+
+    // These change altitude at the item, not along the leg to it
+    const auto* const simpleItem = qobject_cast<const SimpleMissionItem*>(item);
+    const FirmwarePlugin* const firmwarePlugin = controllerVehicle->firmwarePlugin();
+    const bool verticalLand = simpleItem &&
+        (simpleItem->mavCommand() == MAV_CMD_NAV_VTOL_LAND ||
+         (simpleItem->mavCommand() == MAV_CMD_NAV_LAND && firmwarePlugin->isCapable(controllerVehicle, FirmwarePlugin::VTOLVerticalLandCapability)));
+    if (verticalLand) {
+        return;
+    }
+    const auto* const landingItem = qobject_cast<const LandingComplexItem*>(item);
+    const bool loiterToAlt = (simpleItem && simpleItem->mavCommand() == MAV_CMD_NAV_LOITER_TO_ALT) || (landingItem && landingItem->useLoiterToAlt()->rawValue().toBool());
+    if (loiterToAlt && !firmwarePlugin->isCapable(controllerVehicle, FirmwarePlugin::LoiterToAltSlopeCapability)) {
+        return;
+    }
+
+    if (qIsNaN(altDifference)) {
+        // The unknown leg could be the steepest
+        _setGradientRangeUnknown();
+        return;
+    }
+
+    const double gradient = qRadiansToDegrees(qAtan(altDifference / distance));
+    // fmin and fmax ignore the initial NaN
+    _status.minGradient = std::fmin(_status.minGradient, gradient);
+    _status.maxGradient = std::fmax(_status.maxGradient, gradient);
 }
 
 void MissionFlightStatusCalculator::_updateBatteryInfo(int waypointIndex)
