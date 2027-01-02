@@ -42,6 +42,9 @@ private slots:
     void _testScanForTakePhotoSection();
     void _testScanForMultipleItems();
     void _testSpecifiedGimbalValuesChanged();
+    void _testSupportedByFirmware_data();
+    void _testSupportedByFirmware();
+    void _testUnsupportedSettingsInPlanStaySupported();
 
 private:
     void _validateItemScan(SimpleMissionItem* validItem);

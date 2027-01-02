@@ -324,6 +324,59 @@ void LandingComplexItemTest::_testDoLandStartCoordinateByFirmware()
     QCOMPARE(doLandStart->frame() == MAV_FRAME_MISSION, !expectCoordinate);
 }
 
+void LandingComplexItemTest::_testOptionalCommandsByFirmware_data()
+{
+    QTest::addColumn<int>("firmwareClass");
+    QTest::addColumn<bool>("stopCaptureByDefault");
+    QTest::addColumn<bool>("supported");
+
+    QTest::newRow("PX4") << int(QGCMAVLink::FirmwareClassPX4) << true << true;
+    QTest::newRow("ArduPilot") << int(QGCMAVLink::FirmwareClassArduPilot) << false << true;
+    QTest::newRow("Betaflight") << int(QGCMAVLink::FirmwareClassBetaflight) << false << false;
+}
+
+void LandingComplexItemTest::_testOptionalCommandsByFirmware()
+{
+    QFETCH(int, firmwareClass);
+    QFETCH(bool, stopCaptureByDefault);
+    QFETCH(bool, supported);
+
+    if ((firmwareClass == QGCMAVLink::FirmwareClassArduPilot) && !apmFirmwareSupported()) {
+        QSKIP("ArduPilot support not registered in this build");
+    }
+    if ((firmwareClass == QGCMAVLink::FirmwareClassBetaflight) && !betaflightFirmwareSupported()) {
+        QSKIP("Betaflight support not registered in this build");
+    }
+
+    SettingsManager::instance()->appSettings()->offlineEditingFirmwareClass()->setRawValue(firmwareClass);
+    SimpleLandingComplexItem item(planController(), false /* flyView */);
+    QCOMPARE(item.stopTakingPhotos()->rawValue().toBool(), stopCaptureByDefault);
+    QCOMPARE(item.stopTakingVideo()->rawValue().toBool(), stopCaptureByDefault);
+    QCOMPARE(item.stopPhotosSupported(), supported);
+    QCOMPARE(item.stopVideoSupported(), supported);
+    QCOMPARE(item.approachSpeedSupported(), supported);
+
+    // A setting the plan already has is still offered so that it can be removed, without offering the other one
+    for (const bool photos : {true, false}) {
+        item.stopTakingPhotos()->setRawValue(photos);
+        item.stopTakingVideo()->setRawValue(!photos);
+        QCOMPARE(item.stopPhotosSupported(), photos || supported);
+        QCOMPARE(item.stopVideoSupported(), !photos || supported);
+        QSignalSpy supportedChanged(&item, &LandingComplexItem::stopCaptureSupportedChanged);
+        (photos ? item.stopTakingPhotos() : item.stopTakingVideo())->setRawValue(false);
+        QVERIFY(!supportedChanged.isEmpty());
+        QCOMPARE(item.stopPhotosSupported(), supported);
+        QCOMPARE(item.stopVideoSupported(), supported);
+    }
+
+    item.useDoChangeSpeed()->setRawValue(true);
+    QVERIFY(item.approachSpeedSupported());
+    QSignalSpy speedSupportedChanged(&item, &LandingComplexItem::approachSpeedSupportedChanged);
+    item.useDoChangeSpeed()->setRawValue(false);
+    QVERIFY(!speedSupportedChanged.isEmpty());
+    QCOMPARE(item.approachSpeedSupported(), supported);
+}
+
 void LandingComplexItemTest::_testSaveLoad()
 {
     QString errorString;

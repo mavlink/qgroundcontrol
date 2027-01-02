@@ -19,6 +19,7 @@
 #include "Fact.h"
 #include "GeoFenceController.h"
 #include "GeoMapCamera.h"
+#include "LandingComplexItem.h"
 #include "MissionController.h"
 #include "MockLink.h"
 #include "PlanMasterController.h"
@@ -45,6 +46,7 @@ using PlanPanelUI::kTakeoffButton;
 using PlanPanelUI::kWaypointButton;
 using PlanPanelUI::mapScreenPoint;
 using PlanPanelUI::restoreValidValue;
+using PlanPanelUI::setOfflineVehicle;
 using PlanPanelUI::setSquareArea;
 using PlanPanelUI::tabObjectName;
 
@@ -691,6 +693,77 @@ void PlanPanelUITest::_testVehicleChoiceMatchesWholePlan()
         plan->removeAll();
         verifySelection(true);
         QVERIFY_NO_FAILURE(verifyEnabled(QStringLiteral("planToolbar_saveButton"), false, QStringLiteral("empty plan cannot be saved")));
+    }
+}
+
+void PlanPanelUITest::_testWaypointSettingsFollowFirmware_data()
+{
+    QTest::addColumn<int>("firmwareClass");
+    QTest::addColumn<bool>("settingsVisible");
+
+    QTest::newRow("commands supported") << int(QGCMAVLink::FirmwareClassPX4) << true;
+    QTest::newRow("commands unsupported") << int(QGCMAVLink::FirmwareClassBetaflight) << false;
+}
+
+void PlanPanelUITest::_testWaypointSettingsFollowFirmware()
+{
+    QFETCH(int, firmwareClass);
+    QFETCH(bool, settingsVisible);
+
+    if ((firmwareClass == QGCMAVLink::FirmwareClassBetaflight) && !betaflightFirmwareSupported()) {
+        QSKIP("Betaflight support not registered in this build");
+    }
+
+    setOfflineVehicle(firmwareClass, QGCMAVLink::VehicleClassMultiRotor);
+    QVERIFY_NO_FAILURE(_startPlanPanel());
+    QVERIFY_NO_FAILURE(_buildMission(1));
+
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("planPanel_inspectorEditor")), "Waypoint editor not shown");
+    verifyVisibility(QStringLiteral("simpleItemEditor_cameraTab"), settingsVisible, QStringLiteral("camera tab"));
+    verifyVisibility(QStringLiteral("simpleItemEditor_flightSpeed"), settingsVisible, QStringLiteral("flight speed"));
+    verifyVisibility(QStringLiteral("planToolStrip_patternButton"), settingsVisible, QStringLiteral("pattern button"));
+}
+
+void PlanPanelUITest::_testLandingSettingsFollowFirmware_data()
+{
+    QTest::addColumn<int>("firmwareClass");
+    QTest::addColumn<int>("vehicleClass");
+    QTest::addColumn<bool>("cameraVisible");
+    QTest::addColumn<bool>("flightSpeedVisible");
+
+    QTest::newRow("fixed wing, commands supported") << int(QGCMAVLink::FirmwareClassPX4) << int(QGCMAVLink::VehicleClassFixedWing) << true << true;
+    QTest::newRow("fixed wing, commands unsupported") << int(QGCMAVLink::FirmwareClassBetaflight) << int(QGCMAVLink::VehicleClassFixedWing) << false << false;
+    // The VTOL editor has no flight speed
+    QTest::newRow("VTOL, commands supported") << int(QGCMAVLink::FirmwareClassPX4) << int(QGCMAVLink::VehicleClassVTOL) << true << false;
+}
+
+void PlanPanelUITest::_testLandingSettingsFollowFirmware()
+{
+    QFETCH(int, firmwareClass);
+    QFETCH(int, vehicleClass);
+    QFETCH(bool, cameraVisible);
+    QFETCH(bool, flightSpeedVisible);
+
+    if ((firmwareClass == QGCMAVLink::FirmwareClassBetaflight) && !betaflightFirmwareSupported()) {
+        QSKIP("Betaflight support not registered in this build");
+    }
+
+    setOfflineVehicle(firmwareClass, vehicleClass);
+    QVERIFY_NO_FAILURE(_startPlanPanel());
+    QVERIFY_NO_FAILURE(_setHomeAndOpenMission());
+
+    MissionController* const controller = planView().missionController();
+    auto* const landing =
+        qobject_cast<LandingComplexItem*>(controller->insertLandItem(controller->plannedHomePosition(), controller->visualItems()->count(), true /* makeCurrentItem */));
+    QVERIFY(landing);
+    landing->setWizardMode(false);
+
+    QTRY_COMPARE_WITH_TIMEOUT(controller->currentPlanViewItem(), landing, TestTimeout::mediumMs());
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("planPanel_inspectorEditor")), "Landing editor not shown");
+    verifyVisibility(QStringLiteral("landingPattern_stopTakingPhotos"), cameraVisible, QStringLiteral("landing camera section"));
+    verifyVisibility(QStringLiteral("fwLanding_flightSpeed"), flightSpeedVisible, QStringLiteral("landing flight speed"));
+    if (cameraVisible) {
+        verifyText(QStringLiteral("landingPattern_stopTakingPhotos"), landing->stopTakingPhotos()->shortDescription(), QStringLiteral("stop taking photos"));
     }
 }
 

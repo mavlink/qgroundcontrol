@@ -1435,6 +1435,31 @@ void PlanMasterControllerTest::_testPlanCreatorsFiltered()
     }
 }
 
+void PlanMasterControllerTest::_testScansOfferedByFirmware()
+{
+    if (!betaflightFirmwareSupported()) {
+        QSKIP("Betaflight support not registered in this build");
+    }
+
+    Fact* const firmwareClass = SettingsManager::instance()->appSettings()->offlineEditingFirmwareClass();
+    firmwareClass->setRawValue(QGCMAVLink::FirmwareClassPX4);
+    SettingsManager::instance()->appSettings()->offlineEditingVehicleClass()->setRawValue(QGCMAVLink::VehicleClassMultiRotor);
+    const QmlObjectListModel* const creators = _masterController->planCreators();
+    QVERIFY(creators);
+    QCOMPARE(creators->count(), 4);
+    QCOMPARE(_masterController->missionController()->complexMissionItems().size(), 3);
+
+    QSignalSpy patternsChanged(_masterController->missionController(), &MissionController::complexMissionItemsChanged);
+    firmwareClass->setRawValue(QGCMAVLink::FirmwareClassBetaflight);
+    QVERIFY(!patternsChanged.isEmpty());
+    QVERIFY(_masterController->missionController()->complexMissionItems().isEmpty());
+    QCOMPARE(creators->count(), 1);
+    QVERIFY(creators->value<PlanCreator*>(0)->property("blankPlan").toBool());
+
+    firmwareClass->setRawValue(QGCMAVLink::FirmwareClassPX4);
+    QCOMPARE(creators->count(), 4);
+}
+
 void PlanMasterControllerTest::_testDefaultMissionItemNames()
 {
     const auto defaults = [](Vehicle* vehicle) { return QGCCorePlugin::instance()->QGCCorePlugin::complexMissionItemNames(vehicle); };

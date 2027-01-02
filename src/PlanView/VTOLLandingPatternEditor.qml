@@ -157,34 +157,10 @@ Rectangle {
             onClicked:      missionItem.altitudesAreRelative = checked
         }
 
-        SectionHeader {
-            id:             cameraSection
+        LandingPatternCameraSection {
             anchors.left:   parent.left
             anchors.right:  parent.right
-            text:           qsTr("Camera")
-        }
-
-        Column {
-            anchors.left:       parent.left
-            anchors.right:      parent.right
-            spacing:            _margin
-            visible:            cameraSection.checked
-
-            Item { width: 1; height: _spacer }
-
-            FactCheckBox {
-                text:       _stopTakingPhotos.shortDescription
-                fact:       _stopTakingPhotos
-
-                property Fact _stopTakingPhotos: missionItem.stopTakingPhotos
-            }
-
-            FactCheckBox {
-                text:       _stopTakingVideo.shortDescription
-                fact:       _stopTakingVideo
-
-                property Fact _stopTakingVideo: missionItem.stopTakingVideo
-            }
+            missionItem:    _root.missionItem
         }
 
         Column {

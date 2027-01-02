@@ -7,6 +7,7 @@
 #include "CameraSection.h"
 #include "CompressedSignals.h"
 #include "Fact.h"
+#include "FirmwarePlugin.h"
 #include "JsonParsing.h"
 #include "MissionCommandTree.h"
 #include "MissionCommandUIInfo.h"
@@ -32,10 +33,13 @@ LandingComplexItem::LandingComplexItem(PlanMasterController* masterController, b
 
 void LandingComplexItem::_init(void)
 {
-    if (_masterController->controllerVehicle()->apmFirmware()) {
-        // ArduPilot does not support camera commands
-        stopTakingVideo()->setRawValue(false);
+    // Off by default for ArduPilot, which did not always support camera commands
+    const bool apmFirmware = _masterController->controllerVehicle()->apmFirmware();
+    if (apmFirmware || !_firmwareSupportsStopPhotos()) {
         stopTakingPhotos()->setRawValue(false);
+    }
+    if (apmFirmware || !_firmwareSupportsStopVideo()) {
+        stopTakingVideo()->setRawValue(false);
     }
 
     connect(landingDistance(), &Fact::rawValueChanged, this, &LandingComplexItem::_recalcFromHeadingAndDistanceChange);
@@ -73,6 +77,12 @@ void LandingComplexItem::_init(void)
     connect(stopTakingPhotos(), &Fact::valueChanged, this, &LandingComplexItem::_signalLastSequenceNumberChanged);
     connect(stopTakingVideo(), &Fact::valueChanged, this, &LandingComplexItem::_signalLastSequenceNumberChanged);
 
+    connect(_masterController->controllerVehicle(), &Vehicle::firmwareTypeChanged, this, &LandingComplexItem::approachSpeedSupportedChanged);
+    connect(useDoChangeSpeed(), &Fact::rawValueChanged, this, &LandingComplexItem::approachSpeedSupportedChanged);
+    connect(_masterController->controllerVehicle(), &Vehicle::firmwareTypeChanged, this, &LandingComplexItem::stopCaptureSupportedChanged);
+    connect(stopTakingPhotos(), &Fact::rawValueChanged, this, &LandingComplexItem::stopCaptureSupportedChanged);
+    connect(stopTakingVideo(), &Fact::rawValueChanged, this, &LandingComplexItem::stopCaptureSupportedChanged);
+
     connect(this, &LandingComplexItem::altitudesAreRelativeChanged, this, &LandingComplexItem::_amslEntryAltChanged);
     connect(this, &LandingComplexItem::altitudesAreRelativeChanged, this, &LandingComplexItem::_amslExitAltChanged);
     connect(finalApproachAltitude(), &Fact::valueChanged, this, &LandingComplexItem::_amslEntryAltChanged);
@@ -97,6 +107,31 @@ void LandingComplexItem::_init(void)
 
     connect(finalApproachAltitude(), &Fact::rawValueChanged, this, &LandingComplexItem::_updateFinalApproachCoodinateAltitudeFromFact);
     connect(landingAltitude(), &Fact::rawValueChanged, this, &LandingComplexItem::_updateLandingCoodinateAltitudeFromFact);
+}
+
+bool LandingComplexItem::_firmwareSupportsStopPhotos(void) const
+{
+    return _masterController->controllerVehicle()->firmwarePlugin()->supportsMissionCommands({MAV_CMD_DO_SET_CAM_TRIGG_DIST, MAV_CMD_IMAGE_STOP_CAPTURE});
+}
+
+bool LandingComplexItem::_firmwareSupportsStopVideo(void) const
+{
+    return _masterController->controllerVehicle()->firmwarePlugin()->supportsMissionCommands({MAV_CMD_VIDEO_STOP_CAPTURE});
+}
+
+bool LandingComplexItem::approachSpeedSupported(void) const
+{
+    return useDoChangeSpeed()->rawValue().toBool() || _masterController->controllerVehicle()->firmwarePlugin()->supportsMissionCommands({MAV_CMD_DO_CHANGE_SPEED});
+}
+
+bool LandingComplexItem::stopPhotosSupported(void) const
+{
+    return stopTakingPhotos()->rawValue().toBool() || _firmwareSupportsStopPhotos();
+}
+
+bool LandingComplexItem::stopVideoSupported(void) const
+{
+    return stopTakingVideo()->rawValue().toBool() || _firmwareSupportsStopVideo();
 }
 
 void LandingComplexItem::setLandingHeadingToTakeoffHeading()

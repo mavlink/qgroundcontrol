@@ -18,6 +18,7 @@ Rectangle {
 
 
     property bool _specifiesAltitude: missionItem.specifiesAltitude
+    property bool _showFlightSpeed: missionItem.speedSection.available && missionItem.speedSection.supported
     property real _margin: ScreenTools.defaultFontPixelHeight / 2
     property real _altRectMargin: ScreenTools.defaultFontPixelWidth / 2
     property var _controllerVehicle: missionItem.masterController.controllerVehicle
@@ -91,7 +92,7 @@ Rectangle {
 
             QGCGroupBoxTab {
                 iconSource: "/res/PlanSimpleItemBasic.svg"
-                tabVisible: _specifiesAltitude || missionItem.speedSection.available || missionItem.comboboxFacts.count > 0 || missionItem.textFieldFacts.count > 0 || missionItem.nanFacts.count > 0
+                tabVisible: _specifiesAltitude || _showFlightSpeed || missionItem.comboboxFacts.count > 0 || missionItem.textFieldFacts.count > 0 || missionItem.nanFacts.count > 0
 
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -188,11 +189,12 @@ Rectangle {
 
                 FactTextFieldSlider {
                     Layout.fillWidth: true
+                    objectName: "simpleItemEditor_flightSpeed"
                     label: qsTr("Flight Speed")
                     fact: missionItem.speedSection.flightSpeed
                     showEnableCheckbox: true
                     enableCheckBoxChecked: missionItem.speedSection.specifyFlightSpeed
-                    visible: missionItem.speedSection.available
+                    visible: _showFlightSpeed
 
                     onEnableCheckboxClicked: missionItem.speedSection.specifyFlightSpeed = enableCheckBoxChecked
                 }
@@ -200,7 +202,8 @@ Rectangle {
 
             QGCGroupBoxTab {
                 iconSource: "/res/PlanSimpleItemCamera.svg"
-                tabVisible: missionItem.cameraSection.available
+                buttonObjectName: "simpleItemEditor_cameraTab"
+                tabVisible: missionItem.cameraSection.available && missionItem.cameraSection.supported
 
                 CameraSection {
                     Layout.fillWidth: true

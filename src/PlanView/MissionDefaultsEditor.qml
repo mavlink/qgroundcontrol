@@ -112,7 +112,7 @@ Rectangle {
             fact: _root._settingsItem ? _root._settingsItem.speedSection.flightSpeed : null
             showEnableCheckbox: true
             enableCheckBoxChecked: _root._settingsItem ? _root._settingsItem.speedSection.specifyFlightSpeed : false
-            visible: _root._settingsItem ? _root._settingsItem.speedSection.available : false
+            visible: _root._settingsItem ? _root._settingsItem.speedSection.available && _root._settingsItem.speedSection.supported : false
 
             onEnableCheckboxClicked: {
                 if (_root._settingsItem) {

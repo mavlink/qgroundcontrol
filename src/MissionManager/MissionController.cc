@@ -1682,6 +1682,8 @@ void MissionController::_managerVehicleChanged(Vehicle* managerVehicle)
     connect(_managerVehicle, &Vehicle::defaultCruiseSpeedChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
     connect(_managerVehicle, &Vehicle::defaultHoverSpeedChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
     connect(_managerVehicle, &Vehicle::vehicleTypeChanged, this, &MissionController::complexMissionItemsChanged);
+    // Connected here since the disconnect above drops it while the manager vehicle is the controller vehicle
+    connect(_controllerVehicle, &Vehicle::firmwareTypeChanged, this, &MissionController::complexMissionItemsChanged, Qt::UniqueConnection);
 
     emit complexMissionItemsChanged();
     emit resumeMissionIndexChanged();

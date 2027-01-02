@@ -39,6 +39,7 @@ Column {
             label:      qsTr("Action")
             fact:       _camera.cameraAction
             indexModel: false
+            visible:    _camera.cameraActionSupported
         }
 
         LabelledFactTextField {
@@ -79,6 +80,7 @@ Column {
             id:                 gimbalCheckBox
             text:               qsTr("Gimbal")
             checked:            _camera.specifyGimbal
+            visible:            _camera.gimbalSupported
             onClicked:          _camera.specifyGimbal = checked
         }
 
@@ -86,6 +88,7 @@ Column {
             width:          parent.width
             label:          qsTr("Pitch")
             fact:           _camera.gimbalPitch
+            visible:        _camera.gimbalSupported
             enabled:        gimbalCheckBox.checked
         }
 
@@ -93,6 +96,7 @@ Column {
             width:          parent.width
             label:          qsTr("Yaw")
             fact:           _camera.gimbalYaw
+            visible:        _camera.gimbalSupported
             enabled:        gimbalCheckBox.checked
         }
     }

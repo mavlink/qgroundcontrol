@@ -24,6 +24,7 @@ private slots:
     void _testAppendSectionItems();
     void _testScanForSection();
     void _testSpecifiedFlightSpeedChanged();
+    void _testSupportedByFirmware();
 
 private:
     std::unique_ptr<MultiSignalSpy> _spySpeed;

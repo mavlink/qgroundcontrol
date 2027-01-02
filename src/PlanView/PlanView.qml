@@ -396,7 +396,7 @@ Item {
                         text: _singleComplexItem ? _missionController.complexMissionItems[0].translatedName : qsTr("Pattern")
                         iconSource: "/qmlimages/MapDrawShape.svg"
                         enabled: _missionController.flyThroughCommandsAllowed
-                        visible: toolStrip._isMissionLayer
+                        visible: toolStrip._isMissionLayer && _missionController.complexMissionItems.length > 0
                         dropPanelComponent: _singleComplexItem ? undefined : patternDropPanel
                         onTriggered: {
                             if (_singleComplexItem) {

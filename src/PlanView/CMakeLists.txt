@@ -25,6 +25,7 @@ qgc_add_qml_module(
         FenceInspector.qml
         FenceItemList.qml
         FWLandingPatternEditor.qml
+        LandingPatternCameraSection.qml
         MissionDefaultsEditor.qml
         MissionItemEditorLoader.qml
         MissionItemIndexLabel.qml
