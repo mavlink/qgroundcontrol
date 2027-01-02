@@ -924,8 +924,12 @@ def test_windows_failure_keeps_the_pdb_beside_dumps(tmp_path, monkeypatch, capsy
 
 @pytest.mark.skipif(sys.platform != "win32", reason="MiniDumpWriteDump is Windows-only")
 def test_write_minidump_of_a_running_process(tmp_path):
-    with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) as child:
+    code = "import time; print('ready', flush=True); time.sleep(60)"
+    with subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE) as child:
         try:
+            # Dumping a process that is still loading its DLLs can fail with a partial read.
+            assert child.stdout is not None
+            assert child.stdout.readline().strip() == b"ready"
             path = tmp_path / "hang.dmp"
             assert verify_executable._write_minidump(child.pid, path).startswith("Wrote minidump")
             assert path.read_bytes()[:4] == b"MDMP"
