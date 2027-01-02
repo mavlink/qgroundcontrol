@@ -47,6 +47,10 @@ The configurable options are:
 - _Radio Buttons_
   - **Landing Dist** - Distance between loiter point and landing point.
   - **Glide Slope** - Glide slope between loiter point and landing point.
+
+  The selected value stays the same when you change an altitude, and the other one is recalculated.
+  With **Glide Slope** selected this moves the loiter point.
+
 - **Altitudes relative to home** - Check to set all altitudes in mission item to be relative to home (default is AMSL).
 
 ## Implementation

@@ -263,10 +263,7 @@ Rectangle {
             QGCButton {
                 text:               qsTr("Done")
                 Layout.fillWidth:   true
-                onClicked: {
-                    missionItem.wizardMode = false
-                    missionItem.landingDragAngleOnly = false
-                }
+                onClicked:          missionItem.wizardMode = false
             }
         }
     }

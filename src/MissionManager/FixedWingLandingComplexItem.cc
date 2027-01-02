@@ -35,6 +35,8 @@ FixedWingLandingComplexItem::FixedWingLandingComplexItem(PlanMasterController* m
 
     connect(&_glideSlopeFact, &Fact::valueChanged, this, &FixedWingLandingComplexItem::_glideSlopeChanged);
     connect(&_valueSetIsDistanceFact, &Fact::rawValueChanged, this, &FixedWingLandingComplexItem::_setDirty);
+    // The glide slope can differ from the actual one until distance is selected
+    connect(&_valueSetIsDistanceFact, &Fact::rawValueChanged, this, &FixedWingLandingComplexItem::_recalcFromAltitudeChange);
 
     if (_valueSetIsDistanceFact.rawValue().toBool()) {
         _recalcFromHeadingAndDistanceChange();
@@ -106,10 +108,44 @@ MissionItem* FixedWingLandingComplexItem::_createLandItem(int seqNum, bool altRe
 
 void FixedWingLandingComplexItem::_glideSlopeChanged(void)
 {
-    if (!_ignoreRecalcSignals) {
-        double landingAltDifference = _finalApproachAltitudeFact.rawValue().toDouble() - _landingAltitudeFact.rawValue().toDouble();
-        double glideSlope = _glideSlopeFact.rawValue().toDouble();
-        _landingDistanceFact.setRawValue(landingAltDifference / qTan(qDegreesToRadians(glideSlope)));
+    if (_ignoreRecalcSignals) {
+        return;
+    }
+    if (const std::optional<double> distance = _distanceFromGlideSlope()) {
+        _landingDistanceFact.setRawValue(*distance);
+    }
+}
+
+bool FixedWingLandingComplexItem::_keepsGlideSlope(void) const
+{
+    // A glide slope below its minimum comes from the altitudes, not from the user
+    return !_valueSetIsDistanceFact.rawValue().toBool() && _glideSlopeFact.rawValue().toDouble() >= _glideSlopeFact.rawMin().toDouble();
+}
+
+std::optional<double> FixedWingLandingComplexItem::_distanceFromGlideSlope(void) const
+{
+    const double landingAltDifference = _finalApproachAltitudeFact.rawValue().toDouble() - _landingAltitudeFact.rawValue().toDouble();
+    const double distance = landingAltDifference / qTan(qDegreesToRadians(_glideSlopeFact.rawValue().toDouble()));
+    if (distance < _landingDistanceFact.rawMin().toDouble()) {
+        return std::nullopt;
+    }
+    return distance;
+}
+
+void FixedWingLandingComplexItem::_recalcFromAltitudeChange(void)
+{
+    if (_keepsGlideSlope()) {
+        _glideSlopeChanged();
+    } else {
+        LandingComplexItem::_recalcFromAltitudeChange();
+    }
+}
+
+void FixedWingLandingComplexItem::_updateGlideSlope(void)
+{
+    // Without a usable descent the glide slope stays, so the next usable altitude still gets the one the user chose
+    if (!_keepsGlideSlope() || _distanceFromGlideSlope()) {
+        _calcGlideSlope();
     }
 }
 
