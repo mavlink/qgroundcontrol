@@ -4,7 +4,7 @@
 If parameters won't download after connecting, see [Parameter Download Failures](../troubleshooting/parameter_download.md). For connection issues, see [Connection Problems](../troubleshooting/vehicle_connection.md).
 :::
 
-The _Sensors_ page calibrates the vehicle's compass, gyroscope, accelerometer, barometer and, on fixed-wing and VTOL vehicles, airspeed sensor.
+The _Sensors_ page calibrates the vehicle's compass, gyroscope, accelerometer, barometer and airspeed sensor.
 It also sets how the autopilot and compasses are mounted, which compass is the primary one, and which sensors preflight checks require.
 It is designed for PX4 1.17 or later.
 
@@ -131,7 +131,7 @@ If it fails, the row shows the reason and the button changes to **Retry**.
 
 ## Airspeed {#airspeed}
 
-The _Airspeed_ row is shown on fixed-wing and VTOL vehicles which have an airspeed sensor.
+The _Airspeed_ row is shown when the vehicle has an airspeed sensor (**Airspeed sensor required** under [Sensors](#sensors) is set).
 The calibration needs to read a stable baseline with 0 airspeed to determine an offset.
 Cup your hands over the airspeed sensor inlet to block any wind (if calibrating the sensor indoors this is not needed) and then blow into the tube using your mouth (to signal completion of the calibration).
 
@@ -174,7 +174,8 @@ The _Autopilot_ row is hidden for vehicles whose sensors have a fixed orientatio
 
 ## Sensors
 
-**Required sensors** sets which sensors preflight checks require: how many compasses, whether a barometer is needed, and, on fixed-wing and VTOL vehicles, whether an airspeed sensor is needed.
+**Required sensors** sets which sensors preflight checks require: how many compasses, whether a barometer is needed, and how many airspeed sensors are needed.
+Set the airspeed sensor count on any vehicle type, including multirotors, to calibrate an airspeed sensor.
 _Internal barometers_ turns off the autopilot's own barometers so an external one is used.
 The compass and barometer settings apply after a reboot.
 

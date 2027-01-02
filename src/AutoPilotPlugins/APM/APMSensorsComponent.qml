@@ -743,13 +743,17 @@ SetupPage {
                         width:      _buttonWidth
                         text:       _calibratePressureText
                         onClicked:  QGroundControl.showMessageDialog(sensorsPage, _calibratePressureText,
-                                                                 qsTr("Pressure calibration will set the %1 to zero at the current pressure reading. %2").arg(_altText).arg(_helpTextFW),
+                                                                 qsTr("Pressure calibration will set the %1 to zero at the current pressure reading. %2").arg(_altText).arg(_helpTextAirspeed),
                                                                  Dialog.Cancel | Dialog.Ok,
                                                                  function() { controller.calibratePressure() })
 
+                        readonly property Fact   _airspeedType:             controller.getParameterFact(-1, "ARSPD_TYPE", false /* reportMissing */)
+                        readonly property Fact   _airspeed2Type:            controller.getParameterFact(-1, "ARSPD2_TYPE", false /* reportMissing */)
+                        readonly property bool   _hasAirspeed:              globals.activeVehicle.fixedWing || (_airspeedType !== null && _airspeedType.rawValue !== 0) ||
+                                                                            (_airspeed2Type !== null && _airspeed2Type.rawValue !== 0)
                         readonly property string _altText:                  globals.activeVehicle.sub ? qsTr("depth") : qsTr("altitude")
-                        readonly property string _helpTextFW:               globals.activeVehicle.fixedWing ? qsTr("To calibrate the airspeed sensor shield it from the wind. Do not touch the sensor or obstruct any holes during the calibration.") : ""
-                        readonly property string _calibratePressureText:    globals.activeVehicle.fixedWing ? qsTr("Baro/Airspeed") : qsTr("Pressure")
+                        readonly property string _helpTextAirspeed:         _hasAirspeed ? qsTr("To calibrate the airspeed sensor shield it from the wind. Do not touch the sensor or obstruct any holes during the calibration.") : ""
+                        readonly property string _calibratePressureText:    _hasAirspeed ? qsTr("Baro/Airspeed") : qsTr("Pressure")
                     }
 
                     QGCButton {

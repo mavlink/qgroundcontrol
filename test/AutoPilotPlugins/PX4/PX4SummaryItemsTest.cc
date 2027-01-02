@@ -58,14 +58,15 @@ void PX4SummaryItemsTest::_summaryItems_data()
                {"Flight Modes", {"Mode selection=Not assigned:Muted"}},
                {"ESC", {"Output=PWM:Normal"}},
            };
+    // MockLink is a multirotor, which still gets airspeed calibration once SYS_HAS_NUM_ASPD says it has a sensor
     QTest::newRow("set up differently")
-        << QVariantMap{{"CP_DIST", 5},      {"RTL_LAND_DELAY", 20},        {"CAL_MAG0_ID", 0},   {"CAL_MAG1_ID", 0},
-                       {"CAL_GYRO0_ID", 0}, {"COM_RC_IN_MODE", 0},         {"RC_MAP_PITCH", 2},  {"SYS_AUTOSTART", 0},
-                       {"BAT1_N_CELLS", 0}, {"RC_MAP_FLTM_BTN", 0b110000}, {"PWM_MAIN_TIM0", -3}}
+        << QVariantMap{{"CP_DIST", 5},        {"RTL_LAND_DELAY", 20},  {"CAL_MAG0_ID", 0},   {"CAL_MAG1_ID", 0},  {"CAL_GYRO0_ID", 0},
+                       {"COM_RC_IN_MODE", 0}, {"RC_MAP_PITCH", 2},     {"SYS_AUTOSTART", 0}, {"BAT1_N_CELLS", 0}, {"RC_MAP_FLTM_BTN", 0b110000},
+                       {"PWM_MAIN_TIM0", -3}, {"SYS_HAS_NUM_ASPD", 1}, {"SENS_DPRES_OFF", 0}}
         << PX4SummaryItemsByComponent{
                {"Collision", {"Collision Prevention=5.000 m:Normal"}},
                {"Return & Land", {"RTL Climb To=30.0 m:Normal", "RTL, Then=Loiter and land after specified time:Normal", "Loiter Alt=10.0 m:Normal", "Land Delay=20.0 s:Normal"}},
-               {"Sensors", {"Compass 0=Setup required:Attention", "Gyro=Setup required:Attention", "Accelerometer=Ready:Normal"}},
+               {"Sensors", {"Compass 0=Setup required:Attention", "Gyro=Setup required:Attention", "Accelerometer=Ready:Normal", "Airspeed=Setup required:Attention"}},
                {"Radio", {"Roll=Setup required:Attention", "Pitch=2:Normal", "Aux1=Disabled:Muted"}},
                {"Airframe", {"System ID=1:Normal", "Airframe type=Setup required:Attention", "Vehicle=Setup required:Attention"}},
                {"Battery", {"Number of Cells=0:Attention"}},

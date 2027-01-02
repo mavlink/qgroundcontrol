@@ -6,7 +6,7 @@
 // Cell: shownWhen?                   { param, value } shows the cell only while the parameter is above value
 //
 // Calibration rows are not parameter rows, see calibrationRows():
-// { id, title, description, calibration, idParam?, offsetParam?, optional?, requires?, shownWhen?, vehicles?, params, cells, ... }
+// { id, title, description, calibration, idParam?, offsetParam?, optional?, requires?, shownWhen?, params, cells, ... }
 //   idParam       the device ID parameter the firmware sets once the sensor is calibrated
 //   offsetParam   a parameter the firmware sets to a non-zero offset once the sensor is calibrated
 //   optional      calibrating is not needed for flight
@@ -25,18 +25,6 @@ function cellShown(cell, rawValueOf) {
     return cell.shownWhen === undefined || rawValueOf(cell.shownWhen.param) > cell.shownWhen.value
 }
 
-function _matchesVehicle(vehicles, vehicle) {
-    if (!vehicles) {
-        return true
-    }
-    for (var i = 0; i < vehicles.length; i++) {
-        if (vehicle[vehicles[i]]) {
-            return true
-        }
-    }
-    return false
-}
-
 function _existing(names, paramExists) {
     return names.filter(function (name) { return paramExists(name) })
 }
@@ -45,7 +33,7 @@ function _sensorParam(sensor, instance, suffix) {
     return "CAL_" + sensor + instance + "_" + suffix
 }
 
-function calibrationRows(vehicle, paramExists) {
+function calibrationRows(paramExists) {
     var rows = [
         {
             id: "compass", title: qsTr("Compass"), calibration: "compass", idParam: "CAL_MAG0_ID",
@@ -93,7 +81,6 @@ function calibrationRows(vehicle, paramExists) {
         },
         {
             id: "airspeed", title: qsTr("Airspeed"), calibration: "airspeed", offsetParam: "SENS_DPRES_OFF",
-            vehicles: ["fixedWing", "vtol"],
             description: qsTr("Cover the pitot tube, then blow across it when asked."),
             params: ["SENS_DPRES_OFF", "SYS_HAS_NUM_ASPD"],
             cells: []
@@ -101,14 +88,8 @@ function calibrationRows(vehicle, paramExists) {
     ]
 
     return rows.filter(function (row) {
-        if (!_matchesVehicle(row.vehicles, vehicle)) {
-            return false
-        }
         var required = row.idParam || row.offsetParam
-        if (required && !paramExists(required)) {
-            return false
-        }
-        return true
+        return !required || paramExists(required)
     }).map(function (row) {
         return Object.assign({}, row, {
             params: _existing(row.params, paramExists),
@@ -327,7 +308,7 @@ function sensorRows() {
                 { param: "SYS_HAS_MAG", label: qsTr("Compasses required"), note: qsTr("Zero skips the compass check.") },
                 { param: "SYS_HAS_BARO", label: qsTr("Barometer required") },
                 { param: "SENS_INT_BARO_EN", label: qsTr("Internal barometers"), note: qsTr("Turn off to use an external barometer.") },
-                { param: "SYS_HAS_NUM_ASPD", label: qsTr("Airspeed sensor required"), vehicles: ["fixedWing", "vtol"] }
+                { param: "SYS_HAS_NUM_ASPD", label: qsTr("Airspeed sensor required") }
             ]
         },
         {
@@ -350,7 +331,6 @@ function sensorRows() {
         },
         {
             id: "airspeedTubing", group: qsTr("Advanced"), title: qsTr("Airspeed tubing"), advanced: true,
-            vehicles: ["fixedWing", "vtol"],
             description: qsTr("Compensation for an SDP3x sensor. Reverse the readings when the static and dynamic ports are swapped."),
             cells: [
                 { param: "CAL_AIR_CMODEL", label: qsTr("Compensation model") },

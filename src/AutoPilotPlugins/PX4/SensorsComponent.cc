@@ -69,13 +69,10 @@ QStringList SensorsComponent::setupCompleteChangedTriggerList(void) const
     QStringList triggers;
 
     triggers << _deviceIds << _magCalParam << _magEnabledParam;
-    if (_airspeedVehicle()) {
-        triggers << _airspeedCalParam;
-        if (_airspeedLegacyFirmware()) {
-            triggers << _airspeedModeParam << _airspeedCheckBreakerParam;
-        } else {
-            triggers << _airspeedPresentParam;
-        }
+    if (!_airspeedLegacyFirmware()) {
+        triggers << _airspeedCalParam << _airspeedPresentParam;
+    } else if (_airspeedVehicle()) {
+        triggers << _airspeedCalParam << _airspeedModeParam << _airspeedCheckBreakerParam;
     }
 
     return triggers;
@@ -145,12 +142,12 @@ bool SensorsComponent::_airspeedLegacyFirmware(void) const
 
 bool SensorsComponent::_airspeedCalSupported(void) const
 {
-    if (!_airspeedVehicle()) {
-        return false;
-    }
-
     if (!_airspeedLegacyFirmware()) {
         return _airspeedParamExists(_airspeedPresentParam) && _airspeedParam(_airspeedPresentParam)->rawValue().toBool();
+    }
+
+    if (!_airspeedVehicle()) {
+        return false;
     }
 
     return _airspeedParamExists(_airspeedModeParam) && _airspeedParamExists(_airspeedCheckBreakerParam) && !_airspeedParam(_airspeedModeParam)->rawValue().toBool() &&
