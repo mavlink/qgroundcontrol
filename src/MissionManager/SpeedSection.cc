@@ -1,5 +1,6 @@
 #include "SpeedSection.h"
 
+#include "FirmwarePlugin.h"
 #include "PlanMasterController.h"
 #include "QmlObjectListModel.h"
 #include "SimpleMissionItem.h"
@@ -36,6 +37,14 @@ SpeedSection::SpeedSection(PlanMasterController* masterController, QObject* pare
 
     connect(this, &SpeedSection::specifyFlightSpeedChanged, this, &SpeedSection::_updateSpecifiedFlightSpeed);
     connect(&_flightSpeedFact, &Fact::valueChanged, this, &SpeedSection::_updateSpecifiedFlightSpeed);
+
+    connect(_masterController->controllerVehicle(), &Vehicle::firmwareTypeChanged, this, &SpeedSection::supportedChanged);
+    connect(this, &SpeedSection::specifyFlightSpeedChanged, this, &SpeedSection::supportedChanged);
+}
+
+bool SpeedSection::supported(void) const
+{
+    return _specifyFlightSpeed || _masterController->controllerVehicle()->firmwarePlugin()->supportsMissionCommands({MAV_CMD_DO_CHANGE_SPEED});
 }
 
 bool SpeedSection::settingsSpecified(void) const

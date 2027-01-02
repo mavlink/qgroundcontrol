@@ -59,6 +59,11 @@ CameraSection::CameraSection(PlanMasterController* masterController, QObject* pa
 
     connect(&_gimbalYawFact, &Fact::valueChanged, this, &CameraSection::_updateSpecifiedGimbalYaw);
     connect(&_gimbalPitchFact, &Fact::valueChanged, this, &CameraSection::_updateSpecifiedGimbalPitch);
+
+    connect(_masterController->controllerVehicle(), &Vehicle::firmwareTypeChanged, this, &CameraSection::supportedChanged);
+    connect(this, &CameraSection::specifyGimbalChanged, this, &CameraSection::supportedChanged);
+    connect(this, &CameraSection::specifyCameraModeChanged, this, &CameraSection::supportedChanged);
+    connect(&_cameraActionFact, &Fact::rawValueChanged, this, &CameraSection::supportedChanged);
 }
 
 void CameraSection::setSpecifyGimbal(bool specifyGimbal)
@@ -562,8 +567,21 @@ void CameraSection::_cameraActionChanged(void)
     _updateSettingsSpecified();
 }
 
+bool CameraSection::cameraActionSupported(void) const
+{
+    return _cameraActionFact.rawValue().toInt() != CameraActionNone ||
+        _masterController->controllerVehicle()->firmwarePlugin()->supportsMissionCommands(
+            {MAV_CMD_IMAGE_START_CAPTURE, MAV_CMD_IMAGE_STOP_CAPTURE, MAV_CMD_VIDEO_START_CAPTURE, MAV_CMD_VIDEO_STOP_CAPTURE, MAV_CMD_DO_SET_CAM_TRIGG_DIST});
+}
+
+bool CameraSection::gimbalSupported(void) const
+{
+    return _specifyGimbal || _masterController->controllerVehicle()->firmwarePlugin()->supportsMissionCommands({MAV_CMD_DO_MOUNT_CONTROL});
+}
+
 bool CameraSection::cameraModeSupported(void) const
 {
+    // Firmware without a command list doesn't count as supporting this: MissionController adds the command to survey plans on its own when it is supported
     return _specifyCameraMode ||
         _masterController->controllerVehicle()->firmwarePlugin()->supportedMissionCommands(QGCMAVLink::VehicleClassGeneric).contains(MAV_CMD_SET_CAMERA_MODE);
 }

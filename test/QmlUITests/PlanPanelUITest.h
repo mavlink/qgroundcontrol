@@ -29,6 +29,10 @@ private slots:
     void _testVehicleClassComboChangesToolStrip_data();
     void _testVehicleClassComboChangesToolStrip();
     void _testVehicleChoiceMatchesWholePlan();
+    void _testWaypointSettingsFollowFirmware_data();
+    void _testWaypointSettingsFollowFirmware();
+    void _testLandingSettingsFollowFirmware_data();
+    void _testLandingSettingsFollowFirmware();
     void _testComplexItemEditorFitsInspector();
     void _testOpenedPlanShowsMissionTab();
     void _testOpenedPlanFitsTheFreeMapArea();

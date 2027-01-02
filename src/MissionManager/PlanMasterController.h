@@ -196,5 +196,6 @@ private:
     bool _loadingFromFile = false;
     QmlObjectListModel* _planCreators = nullptr;
     QGCMAVLinkTypes::VehicleClass_t _planCreatorsVehicleClass = -1;
+    MAV_AUTOPILOT _planCreatorsFirmwareType = MAV_AUTOPILOT_GENERIC;
     bool _userSelectedManualCreation = false;
 };

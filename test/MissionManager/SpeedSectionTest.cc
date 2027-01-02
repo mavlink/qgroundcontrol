@@ -1,6 +1,9 @@
 #include "SpeedSectionTest.h"
 
+#include "AppSettings.h"
 #include "MultiSignalSpy.h"
+#include "QGCMAVLink.h"
+#include "SettingsManager.h"
 #include "SimpleMissionItem.h"
 #include "SpeedSection.h"
 #include "Vehicle.h"
@@ -199,6 +202,28 @@ void SpeedSectionTest::_testSpecifiedFlightSpeedChanged()
     _spySpeed->clearAllSignals();
     _speedSection->flightSpeed()->setRawValue(_speedSection->flightSpeed()->rawValue().toDouble() + 1);
     QVERIFY(_spySpeed->emittedOnce("specifiedFlightSpeedChanged"));
+}
+
+void SpeedSectionTest::_testSupportedByFirmware()
+{
+    if (!betaflightFirmwareSupported()) {
+        QSKIP("Betaflight support not registered in this build");
+    }
+
+    Fact* const firmwareClass = SettingsManager::instance()->appSettings()->offlineEditingFirmwareClass();
+    QVERIFY(_speedSection->supported());
+
+    firmwareClass->setRawValue(QGCMAVLink::FirmwareClassBetaflight);
+    QVERIFY(_spySpeed->emitted("supportedChanged"));
+    QVERIFY(!_speedSection->supported());
+
+    // A speed the plan already has is still offered so that it can be removed
+    _speedSection->setSpecifyFlightSpeed(true);
+    QVERIFY(_speedSection->supported());
+    _spySpeed->clearAllSignals();
+    _speedSection->setSpecifyFlightSpeed(false);
+    QVERIFY(_spySpeed->emitted("supportedChanged"));
+    QVERIFY(!_speedSection->supported());
 }
 
 UT_REGISTER_TEST(SpeedSectionTest)

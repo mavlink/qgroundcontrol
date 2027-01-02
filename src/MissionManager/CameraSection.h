@@ -37,8 +37,12 @@ public:
     Q_PROPERTY(Fact* cameraAction                READ cameraAction                CONSTANT)
     Q_PROPERTY(Fact* cameraPhotoIntervalTime     READ cameraPhotoIntervalTime     CONSTANT)
     Q_PROPERTY(Fact* cameraPhotoIntervalDistance READ cameraPhotoIntervalDistance CONSTANT)
-    Q_PROPERTY(bool  cameraModeSupported         READ cameraModeSupported         CONSTANT)  ///< true: cameraMode is supported by this vehicle
     Q_PROPERTY(Fact* cameraMode                  READ cameraMode                  CONSTANT)  ///< MAV_CMD_SET_CAMERA_MODE.param2
+
+    // Whether to offer each setting, as the firmware supports its commands or the plan already uses it. The section is supported if any of these is.
+    Q_PROPERTY(bool cameraActionSupported READ cameraActionSupported NOTIFY supportedChanged)
+    Q_PROPERTY(bool cameraModeSupported   READ cameraModeSupported   NOTIFY supportedChanged)
+    Q_PROPERTY(bool gimbalSupported       READ gimbalSupported       NOTIFY supportedChanged)
 
     Q_PROPERTY(bool specifyGimbal     READ specifyGimbal     WRITE setSpecifyGimbal     NOTIFY specifyGimbalChanged)
     Q_PROPERTY(bool specifyCameraMode READ specifyCameraMode WRITE setSpecifyCameraMode NOTIFY specifyCameraModeChanged)
@@ -50,7 +54,9 @@ public:
     Fact* cameraAction(void) { return &_cameraActionFact; }
     Fact* cameraPhotoIntervalTime(void) { return &_cameraPhotoIntervalTimeFact; }
     Fact* cameraPhotoIntervalDistance(void) { return &_cameraPhotoIntervalDistanceFact; }
+    bool cameraActionSupported(void) const;
     bool cameraModeSupported(void) const;
+    bool gimbalSupported(void) const;
     bool specifyCameraMode(void) const { return _specifyCameraMode; }
     Fact* cameraMode(void) { return &_cameraModeFact; }
 
@@ -72,6 +78,7 @@ public:
 
     // Overrides from Section
     bool available(void) const override { return _available; }
+    bool supported(void) const override { return cameraActionSupported() || cameraModeSupported() || gimbalSupported(); }
     bool dirty(void) const override { return _dirty; }
     void setAvailable(bool available) override;
     void setDirty(bool dirty) override;

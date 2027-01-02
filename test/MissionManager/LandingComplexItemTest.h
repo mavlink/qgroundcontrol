@@ -25,6 +25,8 @@ private slots:
     void _testScanForItems();
     void _testDoLandStartCoordinateByFirmware_data();
     void _testDoLandStartCoordinateByFirmware();
+    void _testOptionalCommandsByFirmware_data();
+    void _testOptionalCommandsByFirmware();
     void _testSaveLoad();
     void _testTurnFinalApproachKeepsItsDistance_data();
     void _testTurnFinalApproachKeepsItsDistance();

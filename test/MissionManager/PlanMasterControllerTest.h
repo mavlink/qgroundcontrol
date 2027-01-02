@@ -60,6 +60,7 @@ private slots:
     void _testManualCreationRestoredOnIndividualItemRemoval();
 
     void _testPlanCreatorsFiltered();
+    void _testScansOfferedByFirmware();
     void _testDefaultMissionItemNames();
 
     void _testEditMarksDirtyForSave_data();

@@ -1,10 +1,13 @@
 #include "CameraSectionTest.h"
 
+#include "AppSettings.h"
 #include "CameraSection.h"
 #include "MissionCommandTree.h"
 #include "MissionCommandUIInfo.h"
 #include "MultiSignalSpy.h"
 #include "PlanMasterController.h"
+#include "QGCMAVLink.h"
+#include "SettingsManager.h"
 #include "SimpleMissionItem.h"
 #include "UnitTest.h"
 
@@ -751,6 +754,84 @@ SimpleMissionItem* CameraSectionTest::createInvalidStopTimeItem(PlanMasterContro
     SimpleMissionItem* invalidSimpleItem = createValidStopTimeItem(masterController);
     invalidSimpleItem->missionItem().setParam1(1);  // Should be 0
     return invalidSimpleItem;
+}
+
+void CameraSectionTest::_testSupportedByFirmware_data()
+{
+    QTest::addColumn<int>("firmwareClass");
+    QTest::addColumn<bool>("commandsSupported");
+    QTest::addColumn<bool>("cameraModeSupported");
+
+    QTest::newRow("PX4") << int(QGCMAVLink::FirmwareClassPX4) << true << true;
+    QTest::newRow("ArduPilot") << int(QGCMAVLink::FirmwareClassArduPilot) << true << false;
+    QTest::newRow("Betaflight") << int(QGCMAVLink::FirmwareClassBetaflight) << false << false;
+    QTest::newRow("no command list") << int(QGCMAVLink::FirmwareClassGeneric) << true << false;
+}
+
+void CameraSectionTest::_testSupportedByFirmware()
+{
+    QFETCH(int, firmwareClass);
+    QFETCH(bool, commandsSupported);
+    QFETCH(bool, cameraModeSupported);
+
+    if ((firmwareClass == QGCMAVLink::FirmwareClassArduPilot) && !apmFirmwareSupported()) {
+        QSKIP("ArduPilot support not registered in this build");
+    }
+    if ((firmwareClass == QGCMAVLink::FirmwareClassBetaflight) && !betaflightFirmwareSupported()) {
+        QSKIP("Betaflight support not registered in this build");
+    }
+
+    Fact* const firmwareFact = SettingsManager::instance()->appSettings()->offlineEditingFirmwareClass();
+    // Start from another firmware so that every row changes it
+    firmwareFact->setRawValue(firmwareClass == QGCMAVLink::FirmwareClassPX4 ? QGCMAVLink::FirmwareClassBetaflight : QGCMAVLink::FirmwareClassPX4);
+    _spyCamera->clearAllSignals();
+    firmwareFact->setRawValue(firmwareClass);
+
+    QVERIFY(_spyCamera->emitted("supportedChanged"));
+    QCOMPARE(_cameraSection->supported(), commandsSupported);
+    QCOMPARE(_cameraSection->cameraActionSupported(), commandsSupported);
+    QCOMPARE(_cameraSection->gimbalSupported(), commandsSupported);
+    QCOMPARE(_cameraSection->cameraModeSupported(), cameraModeSupported);
+}
+
+/// Commands the firmware doesn't support still load into the section, which then offers them so they can be removed
+void CameraSectionTest::_testUnsupportedSettingsInPlanStaySupported()
+{
+    if (!betaflightFirmwareSupported()) {
+        QSKIP("Betaflight support not registered in this build");
+    }
+
+    SettingsManager::instance()->appSettings()->offlineEditingFirmwareClass()->setRawValue(QGCMAVLink::FirmwareClassBetaflight);
+    QVERIFY(!_cameraSection->supported());
+
+    QVERIFY_NO_FAILURE(_verifyScanAccepts(_validGimbalItem));
+    QVERIFY(_cameraSection->gimbalSupported());
+    QVERIFY(!_cameraSection->cameraActionSupported());
+    QVERIFY(_cameraSection->supported());
+
+    _spyCamera->clearAllSignals();
+    _cameraSection->setSpecifyGimbal(false);
+    QVERIFY(_spyCamera->emitted("supportedChanged"));
+    QVERIFY(!_cameraSection->supported());
+
+    QVERIFY_NO_FAILURE(_verifyScanAccepts(_validTimeItem));
+    QVERIFY(_cameraSection->cameraActionSupported());
+    QVERIFY(!_cameraSection->gimbalSupported());
+
+    _spyCamera->clearAllSignals();
+    _cameraSection->cameraAction()->setRawValue(CameraSection::CameraActionNone);
+    QVERIFY(_spyCamera->emitted("supportedChanged"));
+    QVERIFY(!_cameraSection->supported());
+
+    QVERIFY_NO_FAILURE(_verifyScanAccepts(_validCameraPhotoModeItem));
+    QVERIFY(_cameraSection->cameraModeSupported());
+    QVERIFY(!_cameraSection->cameraActionSupported());
+    QVERIFY(!_cameraSection->gimbalSupported());
+
+    _spyCamera->clearAllSignals();
+    _cameraSection->setSpecifyCameraMode(false);
+    QVERIFY(_spyCamera->emitted("supportedChanged"));
+    QVERIFY(!_cameraSection->supported());
 }
 
 UT_REGISTER_TEST(CameraSectionTest)

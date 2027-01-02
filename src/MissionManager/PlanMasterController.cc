@@ -85,6 +85,7 @@ void PlanMasterController::_commonInit(void)
         Qt::QueuedConnection);
 
     // Offline vehicle can change firmware/vehicle type
+    connect(_controllerVehicle, &Vehicle::firmwareTypeChanged, this, &PlanMasterController::_updatePlanCreatorsList);
     connect(_controllerVehicle, &Vehicle::vehicleTypeChanged, this, &PlanMasterController::_updatePlanCreatorsList);
 }
 
@@ -798,9 +799,10 @@ void PlanMasterController::_updatePlanCreatorsList(void)
     }
 
     const auto vehicleClass = _managerVehicle->vehicleClass();
+    const MAV_AUTOPILOT firmwareType = _controllerVehicle->firmwareType();
 
-    // Only rebuild if the vehicle class actually changed
-    if (_planCreators && _planCreatorsVehicleClass == vehicleClass) {
+    // Only rebuild if the vehicle class or firmware actually changed
+    if (_planCreators && (_planCreatorsVehicleClass == vehicleClass) && (_planCreatorsFirmwareType == firmwareType)) {
         return;
     }
 
@@ -811,6 +813,7 @@ void PlanMasterController::_updatePlanCreatorsList(void)
     }
 
     _planCreatorsVehicleClass = vehicleClass;
+    _planCreatorsFirmwareType = firmwareType;
 
     // Allow custom builds to provide their own list of plan creators
     const QList<PlanCreator*> creators = QGCCorePlugin::instance()->planCreators(this);

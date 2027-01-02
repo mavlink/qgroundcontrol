@@ -18,11 +18,14 @@ public:
 
     // clang-format off
     Q_PROPERTY(bool available         READ available         WRITE setAvailable NOTIFY availableChanged)
+    // supported: whether to offer the section, as the firmware supports its commands or the plan already uses them
+    Q_PROPERTY(bool supported         READ supported                            NOTIFY supportedChanged)
     Q_PROPERTY(bool settingsSpecified READ settingsSpecified                    NOTIFY settingsSpecifiedChanged)
     Q_PROPERTY(bool dirty             READ dirty             WRITE setDirty     NOTIFY availableChanged)
     // clang-format on
 
     virtual bool available(void) const = 0;
+    virtual bool supported(void) const = 0;
     virtual bool settingsSpecified(void) const = 0;
     virtual bool dirty(void) const = 0;
 
@@ -47,6 +50,7 @@ public:
 
 signals:
     void availableChanged(bool available);
+    void supportedChanged();
     void settingsSpecifiedChanged(bool settingsSpecified);
     void dirtyChanged(bool dirty);
     void itemCountChanged(int itemCount);

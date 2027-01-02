@@ -35,6 +35,10 @@ public:
     Q_PROPERTY(QGeoCoordinate landingCoordinate       READ landingCoordinate       WRITE setLandingCoordinate       NOTIFY landingCoordinateChanged)
     Q_PROPERTY(bool           altitudesAreRelative    READ altitudesAreRelative    WRITE setAltitudesAreRelative    NOTIFY altitudesAreRelativeChanged)
     Q_PROPERTY(bool           landingCoordSet         READ landingCoordSet                                          NOTIFY landingCoordSetChanged)
+    // Whether to offer useDoChangeSpeed, stopTakingPhotos and stopTakingVideo, as the firmware supports the setting's commands or the plan already uses it
+    Q_PROPERTY(bool           approachSpeedSupported  READ approachSpeedSupported                                   NOTIFY approachSpeedSupportedChanged)
+    Q_PROPERTY(bool           stopPhotosSupported     READ stopPhotosSupported                                      NOTIFY stopCaptureSupportedChanged)
+    Q_PROPERTY(bool           stopVideoSupported      READ stopVideoSupported                                       NOTIFY stopCaptureSupportedChanged)
     // clang-format on
 
     Q_INVOKABLE void setLandingHeadingToTakeoffHeading();
@@ -66,6 +70,9 @@ public:
     Fact* stopTakingPhotos(void) { return const_cast<Fact*>(const_cast<const LandingComplexItem*>(this)->_stopTakingPhotos()); };
     Fact* stopTakingVideo(void) { return const_cast<Fact*>(const_cast<const LandingComplexItem*>(this)->_stopTakingVideo()); };
 
+    bool approachSpeedSupported(void) const;
+    bool stopPhotosSupported(void) const;
+    bool stopVideoSupported(void) const;
     bool altitudesAreRelative(void) const { return _altitudesAreRelative; }
     bool landingCoordSet(void) const { return _landingCoordSet; }
     QGeoCoordinate landingCoordinate(void) const { return _landingCoordinate; }
@@ -129,6 +136,8 @@ signals:
     void landingCoordinateChanged(QGeoCoordinate coordinate);
     void landingCoordSetChanged(bool landingCoordSet);
     void altitudesAreRelativeChanged(bool altitudesAreRelative);
+    void approachSpeedSupportedChanged();
+    void stopCaptureSupportedChanged();
     void _updateFlightPathSegmentsSignal(void);
 
 protected slots:
@@ -154,6 +163,8 @@ protected:
     virtual MissionItem* _createLandItem(int seqNum, bool altRel, double lat, double lon, double alt, QObject* parent) = 0;
 
     void _init(void);
+    bool _firmwareSupportsStopPhotos(void) const;
+    bool _firmwareSupportsStopVideo(void) const;
     QPointF _rotatePoint(const QPointF& point, const QPointF& origin, double angle);
     MissionItem* _createDoLandStartItem(int seqNum, QObject* parent);
     MissionItem* _createDoChangeSpeedItem(int speedType, int speedValue, int throttlePercentage, int seqNum, QObject* parent);

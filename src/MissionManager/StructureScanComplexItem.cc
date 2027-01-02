@@ -154,9 +154,7 @@ int StructureScanComplexItem::lastSequenceNumber(void) const
 
 bool StructureScanComplexItem::_wpNextOffsetROISupported(void) const
 {
-    // An empty list means every command is supported
-    const QList<MAV_CMD> supportedCommands = _controllerVehicle->firmwarePlugin()->supportedMissionCommands(QGCMAVLink::VehicleClassGeneric);
-    return supportedCommands.isEmpty() || supportedCommands.contains(MAV_CMD_DO_SET_ROI_WPNEXT_OFFSET);
+    return _controllerVehicle->firmwarePlugin()->supportsMissionCommands({MAV_CMD_DO_SET_ROI_WPNEXT_OFFSET});
 }
 
 MissionItem* StructureScanComplexItem::_createGimbalPitchItem(int seqNum, double pitch, QObject* missionItemParent) const

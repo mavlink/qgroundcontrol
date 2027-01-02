@@ -29,6 +29,7 @@ public:
 
     // Overrides from Section
     bool available(void) const override { return _available; }
+    bool supported(void) const override;
     bool dirty(void) const override { return _dirty; }
     void setAvailable(bool available) override;
     void setDirty(bool dirty) override;

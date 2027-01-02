@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 
 #include <QtCore/QList>
@@ -40,6 +41,13 @@ public:
     virtual bool supportsMotorInterference() const = 0;
     virtual bool supportsSmartRTL() const = 0;
     virtual QList<MAV_CMD> supportedMissionCommands(QGCMAVLinkTypes::VehicleClass_t vehicleClass) const = 0;
+
+    /// @return true: every one of \a commands is supported, which an empty supportedMissionCommands() list means for any command
+    bool supportsMissionCommands(const QList<MAV_CMD>& commands, QGCMAVLinkTypes::VehicleClass_t vehicleClass = QGCMAVLinkTypes::VehicleClassGeneric) const
+    {
+        const QList<MAV_CMD> supported = supportedMissionCommands(vehicleClass);
+        return supported.isEmpty() || std::ranges::all_of(commands, [&supported](MAV_CMD command) { return supported.contains(command); });
+    }
 
     using GuidedAction = GuidedActionFlightModes::Action;
 
