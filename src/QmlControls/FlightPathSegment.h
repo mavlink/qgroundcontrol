@@ -85,6 +85,10 @@ public:
     /// valid ends.
     [[nodiscard]] QGeoCoordinate coordinateAtDistance(double distance) const;
 
+    /// Point on the leg at its flown AMSL altitude. Terrain-frame legs follow the terrain between samples.
+    /// The altitude is unknown while their terrain is loading.
+    [[nodiscard]] QGeoCoordinate pointAtDistance(double distance) const;
+
     /// The leg as it is flown over the terrain, with what is checked on a leg of `type`. It begins at 0.
     [[nodiscard]] TerrainClearance::Leg clearanceLeg(SegmentType type) const;
 

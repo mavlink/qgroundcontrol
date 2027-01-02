@@ -18,6 +18,7 @@ private slots:
     void _testSegmentMidpointIsHalfwayAlongTheLeg_data();
     void _testSegmentMidpointIsHalfwayAlongTheLeg();
     void _testSurveyFollowsTheHomeAltitude();
+    void _testSegmentPointFollowsTheTerrain();
     void _testReturnLegIsMeasuredStraight();
     void _testSplitSegmentTracksSegmentRebuild_data();
     void _testSplitSegmentTracksSegmentRebuild();

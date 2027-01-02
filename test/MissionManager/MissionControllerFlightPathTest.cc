@@ -223,32 +223,46 @@ void MissionControllerFlightPathTest::_testSegmentMidpointIsHalfwayAlongTheLeg()
         }
     }
 
-    const QGeoCoordinate midpoint = segment.midpoint();
-    QVERIFY(midpoint.isValid());
-
-    // The midpoint is on the path, with as much of it behind as ahead, at the altitude the path has there
-    double lengthBefore = qQNaN();
-    double altitudeOnPath = qQNaN();
-    double travelled = 0;
+    double pathLength = 0;
     for (int i = 1; i < path.count(); i++) {
-        const double legLength = path[i - 1].distanceTo(path[i]);
-        const double toMidpoint = path[i - 1].distanceTo(midpoint);
-        if (qIsNaN(lengthBefore) && (qAbs(toMidpoint + midpoint.distanceTo(path[i]) - legLength) < 0.01)) {
-            lengthBefore = travelled + toMidpoint;
-            const double along = (legLength > 0) ? (toMidpoint / legLength) : 0.5;
-            altitudeOnPath = path[i - 1].altitude() + ((path[i].altitude() - path[i - 1].altitude()) * along);
-        }
-        travelled += legLength;
+        pathLength += path[i - 1].distanceTo(path[i]);
     }
-    QVERIFY2(!qIsNaN(lengthBefore), "The midpoint is not on the path");
-    QVERIFY2(qAbs(lengthBefore - (travelled / 2)) < 0.1, qPrintable(QString::number(lengthBefore)));
-    QVERIFY(qAbs(travelled - segment.totalDistance()) < 0.01);
+    QVERIFY(qAbs(pathLength - segment.totalDistance()) < 0.01);
 
-    if (qIsNaN(originAlt) || qIsNaN(destinationAlt)) {
-        QVERIFY(qIsNaN(midpoint.altitude()));
-    } else {
-        QVERIFY2(qAbs(midpoint.altitude() - altitudeOnPath) < 0.01, qPrintable(QString::number(midpoint.altitude())));
+    // A point is on the path, with the length asked for behind it, at the altitude the path has there
+    const auto verifyOnPath = [&path](const QGeoCoordinate& point, double expectedLengthBefore) {
+        QVERIFY(point.isValid());
+        double lengthBefore = qQNaN();
+        double altitudeOnPath = qQNaN();
+        double travelled = 0;
+        for (int i = 1; i < path.count(); i++) {
+            const double legLength = path[i - 1].distanceTo(path[i]);
+            const double toPoint = path[i - 1].distanceTo(point);
+            if (qIsNaN(lengthBefore) && (qAbs(toPoint + point.distanceTo(path[i]) - legLength) < 0.01)) {
+                lengthBefore = travelled + toPoint;
+                const double along = (legLength > 0) ? (toPoint / legLength) : 0.5;
+                altitudeOnPath = path[i - 1].altitude() + ((path[i].altitude() - path[i - 1].altitude()) * along);
+            }
+            travelled += legLength;
+        }
+        QVERIFY2(!qIsNaN(lengthBefore), "The point is not on the path");
+        QVERIFY2(qAbs(lengthBefore - expectedLengthBefore) < 0.1, qPrintable(QString::number(lengthBefore)));
+        QVERIFY2((qIsNaN(altitudeOnPath) && qIsNaN(point.altitude())) || (qAbs(point.altitude() - altitudeOnPath) < 0.01), qPrintable(QString::number(point.altitude())));
+    };
+
+    const QGeoCoordinate midpoint = segment.midpoint();
+    QVERIFY_NO_FAILURE(verifyOnPath(midpoint, pathLength / 2));
+    if (!qIsNaN(destinationAlt)) {
         QVERIFY((midpoint.altitude() > originAlt) && (midpoint.altitude() < destinationAlt));
+    }
+
+    if (vertical) {
+        // No distance leads up a leg that has none
+        QCOMPARE(segment.pointAtDistance(0), origin);
+        return;
+    }
+    for (const double fraction : {0.0, 0.3, 0.5, 0.8, 1.0}) {
+        QVERIFY_NO_FAILURE(verifyOnPath(segment.pointAtDistance(segment.totalDistance() * fraction), pathLength * fraction));
     }
 
     if (spline) {
@@ -321,6 +335,24 @@ void MissionControllerFlightPathTest::_testSurveyFollowsTheHomeAltitude()
     QVERIFY(segmentsFollow(hilltopHeight));
     QVERIFY(!survey->terrainCollision());
     QTRY_VERIFY_WITH_TIMEOUT(profile->patternHitPath().isEmpty(), TestTimeout::mediumMs());
+}
+
+void MissionControllerFlightPathTest::_testSegmentPointFollowsTheTerrain()
+{
+    // Over the top of a hill at a constant 50 m above it
+    constexpr double kClearance = 50;
+    constexpr double kEndAlt = UnitTestTerrainData::Flat10Region::amslElevation + kClearance;
+    const QGeoCoordinate hilltop = TerrainTest::hillRegion().center();
+    const FlightPathSegment segment(FlightPathSegment::SegmentTypeTerrainFrame, hilltop.atDistanceAndAzimuth(1000, 270), kEndAlt, hilltop.atDistanceAndAzimuth(1000, 90), kEndAlt,
+                                    true /* queryTerrainData */, nullptr);
+    QVERIFY(qIsNaN(segment.pointAtDistance(1000).altitude()));
+
+    QTRY_VERIFY_WITH_TIMEOUT(!segment.amslTerrainHeights().isEmpty(), TestTimeout::mediumMs());
+    for (const double distance : {0.0, 300.0, 850.0, 1000.0, 1234.0, 1900.0, segment.totalDistance()}) {
+        const QGeoCoordinate point = segment.pointAtDistance(distance);
+        const double expectedAlt = UnitTestTerrainData::heightAt(point) + kClearance;
+        QVERIFY2(qAbs(point.altitude() - expectedAlt) < 1.0, qPrintable(QStringLiteral("%1 m at %2 m, expected %3 m").arg(point.altitude()).arg(distance).arg(expectedAlt)));
+    }
 }
 
 void MissionControllerFlightPathTest::_testLegFromHomeStartsAtTakeoffAltitude_data()
