@@ -48,6 +48,7 @@ class GeoMapItem : public QQuickItem
     Q_PROPERTY(AltitudeMode       altitudeMode     READ altitudeMode     WRITE setAltitudeMode  NOTIFY altitudeModeChanged)
     Q_PROPERTY(bool               projected        READ projected                               NOTIFY projectedChanged)
     Q_PROPERTY(QVector3D          scenePosition    READ scenePosition                           NOTIFY scenePositionChanged)
+    Q_PROPERTY(qreal              viewDepth        READ viewDepth                               NOTIFY viewDepthChanged)
     Q_PROPERTY(QQmlComponent*     delegate3D       READ delegate3D       WRITE setDelegate3D    NOTIFY delegate3DChanged)
     Q_PROPERTY(QObject*           node3D           READ node3D                                  NOTIFY node3DChanged)
     Q_PROPERTY(bool               crossfade3D      READ crossfade3D      WRITE setCrossfade3D   NOTIFY crossfade3DChanged)
@@ -98,6 +99,10 @@ public:
     /// even while not projected, so 3D content can bind to it directly.
     QVector3D scenePosition() const { return _scenePosition; }
 
+    /// Depth of scenePosition along the camera's view axis (scene units), which 3D
+    /// content scales by to keep a constant apparent size. 0 without a camera.
+    qreal viewDepth() const { return _viewDepth; }
+
     /// Optional 3D counterpart of this item's 2D visuals: a QQuick3DNode
     /// component instantiated into the scene's content3D container. The item
     /// keeps the node's position on scenePosition, crossfades node opacity
@@ -137,6 +142,7 @@ signals:
     void altitudeModeChanged();
     void projectedChanged();
     void scenePositionChanged();
+    void viewDepthChanged();
     void delegate3DChanged();
     void node3DChanged();
     void crossfade3DChanged();
@@ -154,6 +160,7 @@ private:
     void _connectCamera();
     void _setProjected(bool projected);
     void _setScenePosition(const QVector3D& scenePosition);
+    void _setViewDepth(qreal viewDepth);
     void _rebuildNode3D();
     void _updateCrossfade();
     void _updateNode3DVisibility();
@@ -166,6 +173,7 @@ private:
     AltitudeMode _altitudeMode = AltitudeMode::ClampToGround;
     bool _projected = false;
     QVector3D _scenePosition;
+    qreal _viewDepth = 0.0;
     QQmlComponent* _delegate3D = nullptr;
     QObject* _node3D = nullptr;
     bool _crossfade3D = true;

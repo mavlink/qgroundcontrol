@@ -387,6 +387,11 @@ std::optional<QPointF> GeoMapCamera::worldToScreen(const QPointF& worldGround, d
     return projectToScreen(_centerWorld, _heading, _tilt, _distance, _centerElevation, _viewportSize, verticalFieldOfView(), worldGround, worldZ);
 }
 
+qreal GeoMapCamera::nearPlaneFraction() const
+{
+    return NEAR_PLANE_FRACTION;
+}
+
 qreal GeoMapCamera::clipNear() const
 {
     return std::max<qreal>(1.0, _distance * NEAR_PLANE_FRACTION);

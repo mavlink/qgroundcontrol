@@ -57,8 +57,8 @@ void MapPositionTracker::setVehicleCoordinate(const QGeoCoordinate& coordinate)
         return;
     }
     // Continuous hard follow
-    if (_active && _keepVehicleCentered && _vehicleCoordinate.isValid() && !_paused()) {
-        emit centerMap(_vehicleCoordinate, false);
+    if (shouldFollowVehicle()) {
+        emit centerMap(_vehicleCoordinate, false, true);
     }
 }
 
@@ -106,6 +106,11 @@ void MapPositionTracker::setKeepVehicleCentered(bool keep)
     emit keepVehicleCenteredChanged();
 }
 
+bool MapPositionTracker::shouldFollowVehicle() const
+{
+    return _active && _keepVehicleCentered && _vehicleCoordinate.isValid() && !_paused();
+}
+
 void MapPositionTracker::setUserInteracting(bool interacting)
 {
     if (_userInteracting == interacting) {
@@ -125,6 +130,13 @@ void MapPositionTracker::pauseFollowing()
 {
     if (!_userInteracting) {
         _resumeTimer.start();
+    }
+}
+
+void MapPositionTracker::centerVehicleIfFollowing()
+{
+    if (shouldFollowVehicle()) {
+        emit centerMap(_vehicleCoordinate, false, true);
     }
 }
 
@@ -153,7 +165,7 @@ bool MapPositionTracker::_evaluateVehicleOneShot()
     }
     setFirstVehiclePositionReceived(true);
     qCDebug(MapPositionTrackerLog) << "centering on first vehicle position";
-    emit centerMap(_vehicleCoordinate, true);
+    emit centerMap(_vehicleCoordinate, true, true);
     return true;
 }
 
@@ -169,15 +181,15 @@ void MapPositionTracker::_evaluateGCSOneShot()
     // map is going to keep following the vehicle anyway
     if (_keepVehicleCentered || _centerGCSWhenVehicleValid || !_vehicleCoordinate.isValid()) {
         qCDebug(MapPositionTrackerLog) << "centering on first GCS position";
-        emit centerMap(_gcsPosition, false);
+        emit centerMap(_gcsPosition, false, false);
     }
 }
 
 void MapPositionTracker::_resumeFollowing()
 {
     qCDebug(MapPositionTrackerLog) << "following resumed after user interaction";
-    if (_active && _keepVehicleCentered && _vehicleCoordinate.isValid()) {
-        emit centerMap(_vehicleCoordinate, false);
+    if (shouldFollowVehicle()) {
+        emit centerMap(_vehicleCoordinate, false, true);
     }
     // Occluder following resumes on the consumer's next evaluateOccluderFollow call
 }

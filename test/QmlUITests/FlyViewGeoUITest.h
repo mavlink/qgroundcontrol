@@ -48,6 +48,8 @@ private slots:
     void _testFitRtkBase();
     void _testCenterRtkBaseWithoutVehicle();
     void _testFitAirborneRtkVehicle();
+    void _testKeepCenteredAirborneVehicleAtViewportCenter_data();
+    void _testKeepCenteredAirborneVehicleAtViewportCenter();
     void _testZoomToMissionFromVehicle_data();
     void _testZoomToMissionFromVehicle();
     void _testOverlappingMarkersPicker_data();

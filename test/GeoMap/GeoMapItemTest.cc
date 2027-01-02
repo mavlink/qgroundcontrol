@@ -5,6 +5,7 @@
 #include <memory>
 
 #include <QtCore/QPointer>
+#include <QtCore/QtMath>
 #include <QtQml/QQmlComponent>
 #include <QtQml/QQmlEngine>
 #include <QtQml/QQmlIncubator>
@@ -197,11 +198,12 @@ void GeoMapItemTest::_scenePosition()
     elevated.setAltitude(100.0);
     item.setCoordinate(elevated);
 
-    // 2D (terrainScale 0): on the flattened surface
+    // 2D (terrainScale 0): on the flattened surface, at the camera's look-at depth
     const QPointF world = TileMath::geoToWorld(elevated);
     const QPointF origin = scene.sceneOrigin();
     QVector3D expected(static_cast<float>(world.x() - origin.x()), static_cast<float>(world.y() - origin.y()), 0.0f);
     QCOMPARE_LT((item.scenePosition() - expected).length(), 0.01f);
+    QCOMPARE_LT(qAbs(item.viewDepth() - camera.distance()), 0.01);
 
     // 3D: z follows altitude like the rendered surface
     QSignalSpy spy(&item, &GeoMapItem::scenePositionChanged);
@@ -209,6 +211,8 @@ void GeoMapItemTest::_scenePosition()
     expected.setZ(static_cast<float>(100.0 * scene.verticalScale()));
     QCOMPARE_LT((item.scenePosition() - expected).length(), 0.01f);
     QCOMPARE_GT(spy.count(), 0);
+    // Raised toward the tilted camera, so nearer than the look-at distance
+    QCOMPARE_LT(qAbs(item.viewDepth() - (camera.distance() - (expected.z() * std::cos(qDegreesToRadians(45.0))))), 0.01);
 }
 
 void GeoMapItemTest::_scenePositionShiftsOnReanchor()

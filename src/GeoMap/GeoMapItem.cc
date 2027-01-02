@@ -221,6 +221,15 @@ void GeoMapItem::_setScenePosition(const QVector3D& scenePosition)
     emit scenePositionChanged();
 }
 
+void GeoMapItem::_setViewDepth(qreal viewDepth)
+{
+    if (qFuzzyCompare(viewDepth, _viewDepth)) {
+        return;
+    }
+    _viewDepth = viewDepth;
+    emit viewDepthChanged();
+}
+
 void GeoMapItem::_rebuildNode3D()
 {
     // The delegate uses the item's children. An item dropped while loading loses them before the node goes.
@@ -297,6 +306,7 @@ void GeoMapItem::_updatePosition()
 {
     if (!_scene || !_coordinate.isValid()) {
         _setScenePosition(QVector3D());
+        _setViewDepth(0.0);
         _setProjected(false);
         return;
     }
@@ -315,9 +325,13 @@ void GeoMapItem::_updatePosition()
 
     GeoMapCamera* const camera = _scene->camera();
     if (!camera) {
+        _setViewDepth(0.0);
         _setProjected(false);
         return;
     }
+    const QPointF eyeGround = camera->cameraGroundPosition();
+    const QVector3D forward = camera->sceneRotation().rotatedVector(QVector3D(0, 0, -1));
+    _setViewDepth(((world.x() - eyeGround.x()) * forward.x()) + ((world.y() - eyeGround.y()) * forward.y()) + ((sceneZ - camera->cameraPosition().z()) * forward.z()));
     const auto screen = camera->worldToScreen(world, sceneZ);
     if (!screen) {
         _setProjected(false);

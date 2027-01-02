@@ -65,10 +65,11 @@ GeoMapItem {
     onVehicleChanged: _updateHomeTerrainBias()
     onSurfaceModelChanged: _updateHomeTerrainBias()
 
-    // Constant apparent size: scene units per screen pixel at the camera's
-    // look-at distance. Built-in QtQuick3D meshes are 100 units across.
+    // Constant apparent size: scene units per screen pixel at the model's depth
+    // along the view axis, which for a followed airborne vehicle is well short of
+    // the camera's look-at distance. Built-in QtQuick3D meshes are 100 units across.
     readonly property real _modelScale: _camera
-        ? root.size * _camera.distance * _camera.unitsPerPixelAtUnitDistance / 100
+        ? root.size * (root.viewDepth > 0 ? root.viewDepth : _camera.distance) * _camera.unitsPerPixelAtUnitDistance / 100
         : 1
 
     QGCPalette { id: qgcPal }

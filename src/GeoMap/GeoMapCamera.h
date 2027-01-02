@@ -39,7 +39,8 @@ class GeoMapCamera : public QObject
     QML_ELEMENT
 
     // clang-format off
-    Q_PROPERTY(qreal default3DTilt READ default3DTilt CONSTANT)
+    Q_PROPERTY(qreal default3DTilt     READ default3DTilt     CONSTANT)
+    Q_PROPERTY(qreal nearPlaneFraction READ nearPlaneFraction CONSTANT)
 
     Q_PROPERTY(QGeoCoordinate center                      READ center                      WRITE setCenter          NOTIFY centerChanged)
     Q_PROPERTY(qreal          heading                     READ heading                     WRITE setHeading         NOTIFY headingChanged)
@@ -146,6 +147,9 @@ public:
     void setMode(Mode mode);
 
     qreal default3DTilt() const { return kDefault3DTilt; }
+
+    /// clipNear grows with distance by this fraction
+    qreal nearPlaneFraction() const;
 
     /// Depth of the near clip plane the scene is drawn with. Scales with distance so the surface stays visible
     /// from close-up through whole-earth views.

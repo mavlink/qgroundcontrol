@@ -83,12 +83,18 @@ public:
 
     void setKeepVehicleCentered(bool keep);
 
+    /// Whether vehicle following is active, has a valid coordinate and is not paused.
+    Q_INVOKABLE bool shouldFollowVehicle() const;
+
     bool userInteracting() const { return _userInteracting; }
 
     void setUserInteracting(bool interacting);
 
     /// Give a one-shot map action the same pause in following as a manual pan.
     Q_INVOKABLE void pauseFollowing();
+
+    /// Re-center on the vehicle when following is active and not paused.
+    Q_INVOKABLE void centerVehicleIfFollowing();
 
     /// Consumer's recenter animation is running: occluder evaluation is skipped
     bool animating() const { return _animating; }
@@ -112,8 +118,8 @@ public:
 
 signals:
     /// Consumer sets its map center. firstPosition: first vehicle position,
-    /// also apply the initial zoom.
-    void centerMap(const QGeoCoordinate& coordinate, bool firstPosition);
+    /// also apply the initial zoom. isVehicle distinguishes vehicle and GCS updates.
+    void centerMap(const QGeoCoordinate& coordinate, bool firstPosition, bool isVehicle);
     /// Consumer moves the map (animated) so the vehicle lands at screenPoint
     void recenterVehicleTo(const QPointF& screenPoint);
 

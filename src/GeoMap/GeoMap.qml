@@ -63,6 +63,7 @@ Item {
     property alias allowVehicleLocationCenter: _positionTracker.allowVehicleLocationCenter
     property alias keepVehicleCentered: _positionTracker.keepVehicleCentered
     property alias positionTracker: _positionTracker
+    readonly property real _vehicleFollowCameraClearance: 10
     property rect followViewportRect: Qt.rect(0, 0, width, height)   ///< Map area the followed vehicle is kept within
     property var followOccluders: []                                ///< Rects within the viewport covered by host UI
     property bool followOffscreenVehicle: true                      ///< false: the map is not recentered when the vehicle leaves the viewport
@@ -91,14 +92,13 @@ Item {
     // Vehicle items render at coordinate.altitude + home terrain bias (see
     // GeoMapVehicleItem): occluder-follow must track that same rendered point or
     // the recenter target is vertically off by the bias under a tilted camera
-    readonly property var _trackedVehicleCoordinate: QtPositioning.coordinate(_activeVehicleCoordinate.latitude,
-                                                                              _activeVehicleCoordinate.longitude,
-                                                                              _activeVehicleCoordinate.altitude + _homeTerrainBias)
+    readonly property var _trackedVehicleCoordinate: _vehicleCoordinateWithHomeTerrainBias(_activeVehicleCoordinate)
 
     // DEM height minus vehicle-reported AMSL, sampled at home (same math as
     // GeoMapVehicleItem). terrainHeightAt is not a binding dependency, so
     // re-sampled explicitly below as terrain tiles arrive and when home moves.
     property real _homeTerrainBias: 0
+    on_HomeTerrainBiasChanged: _positionTracker.centerVehicleIfFollowing()
 
     // True while the current press belongs to the map: nothing above the map took it, or a control called
     // claimPressForGestures(). Only then may the map gestures take a drag over, so a drag on a control above the map
@@ -127,6 +127,10 @@ Item {
         } else {
             _homeTerrainBias = 0
         }
+    }
+
+    function _vehicleCoordinateWithHomeTerrainBias(coordinate) {
+        return QtPositioning.coordinate(coordinate.latitude, coordinate.longitude, coordinate.altitude + _homeTerrainBias)
     }
 
     on_ActiveVehicleChanged: _updateHomeTerrainBias()
@@ -212,7 +216,7 @@ Item {
     // Scene-space z of the rendered surface under a screen point, so gestures
     // anchor to the terrain the user actually clicked instead of the z=0
     // plane far beneath it. Sample at the ground-plane hit, then refine once
-    // at that elevation (same two-step solve as onRecenterVehicleTo).
+    // at that elevation (same two-step solve as _centerForCoordinateAt).
     function _surfaceZAt(screenPos) {
         const coord = geoCamera.coordinateAtScreenPoint(screenPos)
         if (!coord.isValid) {
@@ -222,6 +226,84 @@ Item {
         const z = patchModel.terrainHeightAt(coord) * zScale
         const refined = geoCamera.coordinateAtScreenPoint(screenPos, z)
         return refined.isValid ? (patchModel.terrainHeightAt(refined) * zScale) : z
+    }
+
+    // Camera center that puts a coordinate, at its altitude, at screenPoint. The solve
+    // assumes the camera pivot elevation stays put, but the pivot rides the terrain
+    // (_updateCenterElevation): re-solve at the elevation the pivot will settle to
+    function _centerForCoordinateAt(coordinate, screenPoint) {
+        const target = geoScene.centerForCoordinateAtScreenPoint(coordinate, screenPoint)
+        return geoScene.centerForCoordinateAtScreenPoint(coordinate, screenPoint, patchModel.terrainDataHeightAt(target))
+    }
+
+    // Centers the vehicle where it is drawn, not the ground under it, which a tilted
+    // camera shows elsewhere. The pivot settles to the terrain under the solved center,
+    // so the solve is repeated until the two agree within a fraction of a pixel, judged at
+    // the zoom cap: there the vehicle is closest to the eye, where even centimeters of
+    // mismatch show, and a later zoom-in can bring it there without a new solve.
+    // Secant steps converge where plain re-solving oscillates (steep slope under a steep
+    // tilt); the passes are bounded and the closest candidate is kept. The follow zoom
+    // cap is checked against every pivot the passes reach, or lower terrain there would
+    // drop the eye below the vehicle. A vehicle still not below the eye cannot lie on
+    // the view's center ray, so its ground point is centered instead
+    function _centerForVehicle(vehicleCoordinate) {
+        const maxPasses = 8
+        const pixelTolerance = 0.25
+        const rendered = _vehicleCoordinateWithHomeTerrainBias(vehicleCoordinate)
+        const screenCenter = Qt.point(width / 2, height / 2)
+        const zScale = geoScene.verticalScale * geoScene.terrainScale
+        const renderedZ = rendered.altitude * zScale
+        const tiltRadians = geoCamera.tilt * Math.PI / 180
+        const solveAt = (pivotElevation) => {
+            _enforceVehicleFollowZoomLimit(vehicleCoordinate, pivotElevation * zScale)
+            const center = geoScene.centerForCoordinateAtScreenPoint(rendered, screenCenter, pivotElevation)
+            return { center: center, pivotElevation: pivotElevation, mismatch: patchModel.terrainDataHeightAt(center) - pivotElevation }
+        }
+        // Moving the pivot by the mismatch moves the camera rigidly, shifting the vehicle on
+        // screen inversely to its depth, which the cap keeps at least the clearance
+        const pixelError = (candidate) => {
+            return Math.abs(candidate.mismatch * zScale * Math.sin(tiltRadians)) / (_vehicleFollowCameraClearance * geoCamera.unitsPerPixelAtUnitDistance)
+        }
+        _enforceVehicleFollowZoomLimit(vehicleCoordinate)
+        let previous = solveAt(patchModel.terrainDataHeightAt(geoScene.centerForCoordinateAtScreenPoint(rendered, screenCenter)))
+        let best = previous
+        let current = previous
+        for (let pass = 1; (pass < maxPasses) && !(pixelError(best) < pixelTolerance); ++pass) {
+            const mismatchChange = current.mismatch - previous.mismatch
+            const pivotChange = current.pivotElevation - previous.pivotElevation
+            const nextPivot = ((pivotChange !== 0) && (mismatchChange !== 0))
+                ? current.pivotElevation - (current.mismatch * pivotChange / mismatchChange)
+                : current.pivotElevation + current.mismatch
+            previous = current
+            current = solveAt(nextPivot)
+            if (Math.abs(current.mismatch) < Math.abs(best.mismatch)) {
+                best = current
+            }
+        }
+        const eyeZ = (best.pivotElevation * zScale) + (geoCamera.distance * Math.cos(tiltRadians))
+        if (!(renderedZ < eyeZ)) {
+            return vehicleCoordinate
+        }
+        return best.center
+    }
+
+    function _enforceVehicleFollowZoomLimit(vehicleCoordinate = _activeVehicleCoordinate, pivotElevation = geoCamera.centerElevation) {
+        if (!_positionTracker.shouldFollowVehicle() || geoCamera.mode !== GeoMapCamera.Mode3D
+                || !vehicleCoordinate.isValid || isNaN(vehicleCoordinate.altitude) || geoScene.terrainScale <= 0) {
+            return
+        }
+        const rendered = _vehicleCoordinateWithHomeTerrainBias(vehicleCoordinate)
+        const lowestPivot = Math.min(geoCamera.centerElevation, pivotElevation)
+        const verticalGap = (rendered.altitude * geoScene.verticalScale * geoScene.terrainScale) - lowestPivot
+        const cosTilt = Math.cos(geoCamera.tilt * Math.PI / 180)
+        if (!(verticalGap > 0) || cosTilt <= 0) {
+            return
+        }
+        // The clearance must also cover the near plane, which recedes as the camera backs away
+        const minimumDistance = ((verticalGap / cosTilt) + _vehicleFollowCameraClearance) / (1 - geoCamera.nearPlaneFraction)
+        if (geoCamera.distance < minimumDistance) {
+            geoCamera.distance = minimumDistance
+        }
     }
 
     GeoMapCamera {
@@ -264,24 +346,21 @@ Item {
                          || lookHandler.active || metaLookHandler.active || pinchHandler.active
         animating: recenterAnimation.running
 
-        onCenterMap: (coordinate, firstPosition) => {
+        onCenterMap: (coordinate, firstPosition, isVehicle) => {
             recenterAnimation.stop()
-            geoCamera.center = coordinate
+            // The vehicle solve depends on the distance, so apply the initial zoom first
             if (firstPosition) {
                 geoCamera.distance = geoCamera.distanceForZoomLevel(QGroundControl.flightMapInitialZoom)
             }
+            geoCamera.center = isVehicle ? root._centerForVehicle(coordinate) : coordinate
         }
+
+        onKeepVehicleCenteredChanged: root._enforceVehicleFollowZoomLimit()
 
         onRecenterVehicleTo: (screenPoint) => {
             recenterAnimation.stop()
             recenterAnimation.from = geoCamera.center
-            // The solve assumes the camera pivot elevation stays put, but the
-            // pivot rides the terrain (_updateCenterElevation): re-solve at
-            // the elevation the pivot will settle to at the destination
-            let target = geoScene.centerForCoordinateAtScreenPoint(root._trackedVehicleCoordinate, screenPoint)
-            target = geoScene.centerForCoordinateAtScreenPoint(root._trackedVehicleCoordinate, screenPoint,
-                                                               patchModel.terrainDataHeightAt(target))
-            recenterAnimation.to = target
+            recenterAnimation.to = root._centerForCoordinateAt(root._trackedVehicleCoordinate, screenPoint)
             recenterAnimation.start()
         }
     }
@@ -749,6 +828,19 @@ Item {
             terrainAnimation.to = root._terrainScaleForMode(geoCamera.mode)
             terrainAnimation.start()
         }
+        function onDistanceChanged() {
+            root._enforceVehicleFollowZoomLimit()
+        }
+        // The followed vehicle's centering offset depends on heading, tilt and rendered height
+        function onHeadingChanged() {
+            _positionTracker.centerVehicleIfFollowing()
+        }
+        function onTiltChanged() {
+            _positionTracker.centerVehicleIfFollowing()
+        }
+        function onCenterElevationChanged() {
+            root._enforceVehicleFollowZoomLimit()
+        }
         function onCenterChanged() {
             root._updateCenterElevation()
         }
@@ -756,9 +848,12 @@ Item {
 
     Connections {
         target: patchModel
+        // A refined pivot height moves the followed vehicle's centering offset. Recentering from
+        // onCenterElevationChanged instead would loop, since each recenter moves the pivot again
         function onTerrainDataChanged() {
             root._updateCenterElevation()
             root._updateHomeTerrainBias()
+            _positionTracker.centerVehicleIfFollowing()
         }
     }
 
@@ -766,10 +861,12 @@ Item {
         target: geoScene
         function onTerrainScaleChanged() {
             root._updateCenterElevation()
+            _positionTracker.centerVehicleIfFollowing()
         }
         // verticalScale depends on the scene origin
         function onSceneOriginChanged() {
             root._updateCenterElevation()
+            _positionTracker.centerVehicleIfFollowing()
         }
     }
 
