@@ -2993,11 +2993,9 @@ void Vehicle::_handleFenceStatus(const mavlink_message_t& message)
 
     qCDebug(VehicleLog) << "_handleFenceStatus breach_status" << fenceStatus.breach_status;
 
-    static qint64 lastUpdate = 0;
-    qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (fenceStatus.breach_status == 1) {
-        if (now - lastUpdate > 3000) {
-            lastUpdate = now;
+        if (now - _lastFenceStatusUpdate > 3000) {
             QString breachTypeStr;
             switch (fenceStatus.breach_type) {
             case FENCE_BREACH_NONE:
@@ -3015,10 +3013,11 @@ void Vehicle::_handleFenceStatus(const mavlink_message_t& message)
                 break;
             }
 
-            _say(breachTypeStr + " " + tr("fence breached"));
+            _lastFenceStatusUpdate = now;
+            _say(_vehicleIdSpeech() + breachTypeStr + " " + tr("fence breached"));
         }
     } else {
-        lastUpdate = now;
+        _lastFenceStatusUpdate = now;
     }
 }
 
@@ -3534,7 +3533,7 @@ void Vehicle::_textMessageReceived(MAV_COMPONENT componentid, MAV_SEVERITY sever
     }
 
     if (readAloud && !skipSpoken) {
-        _say(text);
+        _say(_vehicleIdSpeech() + text);
     }
 
     emit textMessageReceived(id(), componentid, severity, text, description);

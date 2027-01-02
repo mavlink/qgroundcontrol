@@ -22,6 +22,9 @@ void AudioOutputTest::_testSpokenReplacements()
     QCOMPARE(result, QStringLiteral("1-2"));
     result = AudioOutput::_fixTextMessageForAudio(QStringLiteral("(-5)"));
     QCOMPARE(result, QStringLiteral("(negative 5)"));
+    // The M of a spelled acronym is not a unit
+    result = AudioOutput::_fixTextMessageForAudio(QStringLiteral("3 msl"));
+    QCOMPARE(result, QStringLiteral("3 M.S.L."));
     result = AudioOutput::_fixTextMessageForAudio(QStringLiteral("10 moo"));
     QCOMPARE(result, QStringLiteral("10 moo"));
     result = AudioOutput::_fixTextMessageForAudio(QStringLiteral("10moo"));
@@ -47,7 +50,9 @@ void AudioOutputTest::_abbreviationsReplacedAtTokenBoundaries_data()
     QTest::addRow("digit inside acronym") << "I2C fail" << "I.2.C. fail";
     QTest::addRow("mixed case expansion") << "PreArm: RC not found" << "pre arm: R.C. not found";
     QTest::addRow("expanded words") << "TKOFF CNT" << "takeoff count";
-    QTest::addRow("lowercase words untouched") << "you can see rc ins" << "you can see rc ins";
+    QTest::addRow("lowercase acronym") << "gps lost" << "G.P.S. lost";
+    QTest::addRow("lowercase instance suffix") << "imu0 stopped" << "I.M.U. 0 stopped";
+    QTest::addRow("lowercase words untouched") << "you can see it" << "you can see it";
     QTest::addRow("CAN spoken as word") << "CAN1 node" << "CAN1 node";
     QTest::addRow("parameter name untouched") << "GPS_TYPE" << "GPS_TYPE";
     QTest::addRow("embedded in word untouched") << "GPSX lost" << "GPSX lost";

@@ -49,7 +49,7 @@ const QHash<QString, QString> AudioOutput::_textHash = {
     {"FBWA", "fly-by-wire A"},
 };
 
-// Matched case-sensitively so lowercase words ("rc", "ins") are left alone. CAN is omitted: it is spoken as a word.
+// Matched in any case, since callers lowercase their text. Leave out acronyms that are also words, such as CAN.
 const QSet<QString> AudioOutput::_spelledAcronyms = {
     "GPS", "GNSS", "GCS", "ESC",  "VTOL", "RC",   "IMU",  "AHRS", "INS",  "CPU", "RPM", "SD",   "USB", "PWM",   "PPS", "CRC",  "ICAO", "SIH",  "HAGL",  "FMU", "UTM",
     "MAV", "FFT",  "AFS", "AMSL", "MSL",  "HDOP", "GPIO", "SITL", "ODID", "TCP", "UDP", "UART", "I2C", "IOMCU", "FTP", "NACK", "NED",  "RSSI", "OSD",   "MSP", "DMA",
@@ -319,18 +319,20 @@ QString AudioOutput::_fixTextMessageForAudio(const QString& string)
 
 QString AudioOutput::_spokenAbbreviation(const QString& token)
 {
-    const auto it = _textHash.constFind(token.toUpper());
+    const QString upperToken = token.toUpper();
+
+    const auto it = _textHash.constFind(upperToken);
     if (it != _textHash.constEnd()) {
         return it.value();
     }
 
-    if (!_spelledAcronyms.contains(token)) {
+    if (!_spelledAcronyms.contains(upperToken)) {
         return QString();
     }
 
     QString spelled;
-    spelled.reserve(token.size() * 2);
-    for (const QChar c : token) {
+    spelled.reserve(upperToken.size() * 2);
+    for (const QChar c : upperToken) {
         spelled.append(c);
         spelled.append(QLatin1Char('.'));
     }
