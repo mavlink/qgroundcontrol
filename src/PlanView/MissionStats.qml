@@ -22,10 +22,13 @@ Rectangle {
     property real missionPlannedDistance: _controllerValid ? _planMasterController.missionController.missionPlannedDistance : NaN
     property real missionTime: _controllerValid ? _planMasterController.missionController.missionTime : 0
     property real missionMaxTelemetry: _controllerValid ? _planMasterController.missionController.missionMaxTelemetry : NaN
+    property real missionMinGradient: _controllerValid ? _planMasterController.missionController.missionMinGradient : NaN
+    property real missionMaxGradient: _controllerValid ? _planMasterController.missionController.missionMaxGradient : NaN
     property bool _controllerValid: _planMasterController !== undefined && _planMasterController !== null
 
     property bool _currentMissionItemValid: _currentMissionItem && _currentMissionItem !== undefined && _currentMissionItem !== null
     property bool _currentItemIsVTOLTakeoff: _currentMissionItemValid && _currentMissionItem.command == 84
+    property bool _forwardFlightVehicle: _controllerValid && (_planMasterController.controllerVehicle.fixedWing || _planMasterController.controllerVehicle.vtol)
     property bool _missionValid: missionItems !== undefined
 
     property real _labelToValueSpacing: ScreenTools.defaultFontPixelWidth / 2
@@ -58,6 +61,7 @@ Rectangle {
     property string _headingText: isNaN(_heading) ? "-.-" : Math.round(_heading) % 360
     property string _missionPlannedDistanceText: isNaN(_missionPlannedDistance) ? "-.-" : QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnits(_missionPlannedDistance).toFixed(0) + " " + QGroundControl.unitsConversion.appSettingsHorizontalDistanceUnitsString
     property string _missionMaxTelemetryText: isNaN(_missionMaxTelemetry) ? "-.-" : QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnits(_missionMaxTelemetry).toFixed(0) + " " + QGroundControl.unitsConversion.appSettingsHorizontalDistanceUnitsString
+    property string _gradientRangeText: isNaN(missionMinGradient) ? "-.-" : qsTr("%1 / %2 deg").arg(Math.round(missionMinGradient)).arg(Math.round(missionMaxGradient))
     property string _batteriesRequiredText: _batteriesRequired < 0 ? qsTr("N/A") : _batteriesRequired
 
     readonly property real _margins: ScreenTools.defaultFontPixelWidth
@@ -166,6 +170,17 @@ Rectangle {
 
                 ValueLabel { text: qsTr("Time") }
                 QGCLabel { text: Logic.formatDuration(_missionTime) }
+
+                PairSpacer { visible: _forwardFlightVehicle }
+
+                ValueLabel {
+                    text: qsTr("WP gradient min/max")
+                    visible: _forwardFlightVehicle
+                }
+                QGCLabel {
+                    text: _gradientRangeText
+                    visible: _forwardFlightVehicle
+                }
             }
 
             GridLayout {

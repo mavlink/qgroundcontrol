@@ -87,6 +87,7 @@ void MissionController::_resetMissionFlightStatus(void)
     emit missionHoverTimeChanged();
     emit missionCruiseTimeChanged();
     emit missionMaxTelemetryChanged(_missionFlightStatus.maxTelemetryDistance);
+    emit missionGradientRangeChanged();
     emit batteryChangePointChanged(_missionFlightStatus.batteryChangePoint);
     emit batteriesRequiredChanged(_missionFlightStatus.batteriesRequired);
 }
@@ -1418,6 +1419,7 @@ void MissionController::_recalcMissionFlightStatus()
     _missionFlightStatus = _flightStatusCalc.status();
 
     emit missionMaxTelemetryChanged(_missionFlightStatus.maxTelemetryDistance);
+    emit missionGradientRangeChanged();
     emit missionTotalDistanceChanged(_missionFlightStatus.totalDistance);
     emit missionPlannedDistanceChanged(_missionFlightStatus.plannedDistance);
     emit missionHoverDistanceChanged(_missionFlightStatus.hoverDistance);
@@ -1616,6 +1618,8 @@ void MissionController::_initVisualItem(VisualMissionItem* visualItem)
             // The hold time (param1) decides whether a spline leg carries velocity through the waypoint
             connect(&simpleItem->missionItem()._param1Fact, &Fact::valueChanged, this, &MissionController::_recalcSplinePathsSignal, Qt::QueuedConnection);
             connect(simpleItem, &SimpleMissionItem::loiterDistanceChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+            // A takeoff without a coordinate has no segment to signal its altitude changes
+            connect(simpleItem, &SimpleMissionItem::amslExitAltChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
             // The altitude frame drives segmentTypeForPair, and segment type is immutable once created
             connect(simpleItem, &SimpleMissionItem::altitudeFrameChanged, this, &MissionController::_recalcFlightPathSegmentsSignal, Qt::QueuedConnection);
         } else {

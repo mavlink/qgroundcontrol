@@ -35,6 +35,11 @@ constexpr double kCoordToleranceMeters = 0.5;
 // Altitude checks are direct arithmetic
 constexpr double kAltToleranceMeters = 1e-4;
 
+bool gradientMatches(double actual, double expected)
+{
+    return qIsNaN(expected) ? qIsNaN(actual) : qAbs(actual - expected) < 0.1;
+}
+
 }  // namespace
 
 void MissionControllerTest::_testEmptyVehicle_data()
@@ -342,6 +347,211 @@ void MissionControllerTest::_timeFromStartIncludesClimbAndSurveyDelay()
     QTRY_COMPARE_WITH_TIMEOUT(afterSurvey->timeFromStart(), afterSurveySecs(), TestTimeout::mediumMs());
     QCOMPARE(takeoff->timeFromStart(), climbSecs + (takeoff->distanceFromStart() / speed));
     QCOMPARE(survey->timeFromStart(), climbSecs + (survey->distanceFromStart() / speed));
+}
+
+void MissionControllerTest::_gradientRangeCoversForwardFlightLegs_data()
+{
+    QTest::addColumn<int>("autopilot");
+    QTest::addColumn<int>("vehicleType");
+    QTest::addColumn<int>("firstCommand");
+    QTest::addColumn<int>("descentCommand");
+    QTest::addColumn<int>("lastCommand");
+    QTest::addColumn<bool>("hoverToLast");
+    QTest::addColumn<double>("minGradient");
+    QTest::addColumn<double>("maxGradient");
+
+    // The legs to the first and last items climb at 45 degrees, those in between climb and descend gently
+    constexpr double steep = 45.0;
+    const double gentle = qRadiansToDegrees(qAtan(50.0 / 500.0));
+    // 50 m over 600 m: a leg passing through a gate, or leaving from above home without a takeoff coordinate
+    const double longLeg = qRadiansToDegrees(qAtan(50.0 / 600.0));
+    constexpr int px4 = MAV_AUTOPILOT_PX4;
+    constexpr int apm = MAV_AUTOPILOT_ARDUPILOTMEGA;
+    constexpr int waypoint = MAV_CMD_NAV_WAYPOINT;
+    constexpr int loiterToAlt = MAV_CMD_NAV_LOITER_TO_ALT;
+    constexpr int gate = MAV_CMD_CONDITION_GATE;
+    constexpr int land = MAV_CMD_NAV_LAND;
+    constexpr int vtol = MAV_TYPE_VTOL_TAILSITTER_QUADROTOR;
+
+    QTest::newRow("fixed wing waypoints") << px4 << int(MAV_TYPE_FIXED_WING) << waypoint << waypoint << waypoint << false << -gentle << steep;
+    QTest::newRow("fixed wing takeoff") << px4 << int(MAV_TYPE_FIXED_WING) << int(MAV_CMD_NAV_TAKEOFF) << waypoint << loiterToAlt << false << -gentle << steep;
+    QTest::newRow("loiter to altitude") << px4 << int(MAV_TYPE_FIXED_WING) << waypoint << waypoint << loiterToAlt << false << -gentle << gentle;
+    QTest::newRow("after land") << px4 << int(MAV_TYPE_FIXED_WING) << waypoint << int(MAV_CMD_NAV_LAND) << waypoint << false << -gentle << gentle;
+    QTest::newRow("VTOL waypoints") << px4 << vtol << waypoint << waypoint << waypoint << false << -gentle << steep;
+    QTest::newRow("VTOL vertical takeoff") << px4 << vtol << int(MAV_CMD_NAV_VTOL_TAKEOFF) << waypoint << loiterToAlt << false << -gentle << gentle;
+    QTest::newRow("VTOL vertical land") << px4 << vtol << waypoint << waypoint << int(MAV_CMD_NAV_VTOL_LAND) << false << -gentle << gentle;
+    QTest::newRow("VTOL land") << px4 << vtol << waypoint << waypoint << land << false << -gentle << gentle;
+    QTest::newRow("VTOL transition to hover") << px4 << vtol << waypoint << waypoint << waypoint << true << -gentle << gentle;
+    QTest::newRow("gate between waypoints") << px4 << int(MAV_TYPE_FIXED_WING) << waypoint << gate << waypoint << false << longLeg << gentle;
+    QTest::newRow("gate before the first waypoint") << px4 << int(MAV_TYPE_FIXED_WING) << gate << waypoint << loiterToAlt << false << -gentle << -gentle;
+    QTest::newRow("multirotor") << px4 << int(MAV_TYPE_QUADROTOR) << waypoint << waypoint << waypoint << false << qQNaN() << qQNaN();
+    if (apmFirmwareSupported()) {
+        constexpr int fixedWing = MAV_TYPE_FIXED_WING;
+        QTest::newRow("ArduPilot VTOL takeoff") << apm << vtol << int(MAV_CMD_NAV_VTOL_TAKEOFF) << waypoint << int(MAV_CMD_NAV_VTOL_LAND) << false << -gentle << longLeg;
+        QTest::newRow("ArduPilot VTOL land") << apm << vtol << waypoint << waypoint << land << false << -gentle << gentle;
+        // The position where a fixed wing completes its climb is unknown
+        QTest::newRow("ArduPilot fixed wing takeoff") << apm << fixedWing << int(MAV_CMD_NAV_TAKEOFF) << land << waypoint << false << -gentle << -gentle;
+        QTest::newRow("ArduPilot loiter to altitude") << apm << fixedWing << waypoint << waypoint << loiterToAlt << false << -gentle << steep;
+        QTest::newRow("ArduPilot altitude change") << apm << fixedWing << int(MAV_CMD_NAV_CONTINUE_AND_CHANGE_ALT) << waypoint << waypoint << false << qQNaN() << qQNaN();
+    }
+}
+
+void MissionControllerTest::_gradientRangeCoversForwardFlightLegs()
+{
+    QFETCH(int, autopilot);
+    QFETCH(int, vehicleType);
+    QFETCH(int, firstCommand);
+    QFETCH(int, descentCommand);
+    QFETCH(int, lastCommand);
+    QFETCH(bool, hoverToLast);
+    QFETCH(double, minGradient);
+    QFETCH(double, maxGradient);
+
+    _initForVehicleType(static_cast<MAV_AUTOPILOT>(autopilot), static_cast<MAV_TYPE>(vehicleType));
+
+    const QGeoCoordinate home = Coord::zurich();
+    _missionController->setHomePosition(home);
+
+    struct Leg
+    {
+        double distance;
+        double altitude;
+        int command;
+    };
+
+    const QList<Leg> legs = {{100, 100, firstCommand}, {600, 150, MAV_CMD_NAV_WAYPOINT}, {1100, 100, descentCommand}, {1200, 200, lastCommand}};
+    SimpleMissionItem* lastItem = nullptr;
+    for (const Leg& leg : legs) {
+        if (hoverToLast && &leg == &legs.last()) {
+            auto* const transition = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(QGeoCoordinate(), _missionController->visualItems()->count()));
+            QVERIFY(transition);
+            transition->setCommand(MAV_CMD_DO_VTOL_TRANSITION);
+            transition->missionItem().setParam1(MAV_VTOL_STATE_MC);
+        }
+        const int index = _missionController->visualItems()->count();
+        lastItem = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(home.atDistanceAndAzimuth(leg.distance, 0), index));
+        QVERIFY(lastItem);
+        lastItem->setCommand(leg.command);
+        lastItem->altitude()->setRawValue(leg.altitude);
+    }
+
+    QTRY_VERIFY_WITH_TIMEOUT(qAbs(lastItem->altDifference() - 100.0) < kAltToleranceMeters, TestTimeout::mediumMs());
+    QTRY_VERIFY2_WITH_TIMEOUT(
+        gradientMatches(_missionController->missionMinGradient(), minGradient), qPrintable(QString::number(_missionController->missionMinGradient())), TestTimeout::mediumMs());
+    QTRY_VERIFY2_WITH_TIMEOUT(
+        gradientMatches(_missionController->missionMaxGradient(), maxGradient), qPrintable(QString::number(_missionController->missionMaxGradient())), TestTimeout::mediumMs());
+}
+
+void MissionControllerTest::_gradientRangeCoversLandingApproach_data()
+{
+    QTest::addColumn<int>("autopilot");
+    QTest::addColumn<bool>("slopeToLoiter");
+
+    QTest::newRow("PX4 loses the height by circling") << int(MAV_AUTOPILOT_PX4) << false;
+    if (apmFirmwareSupported()) {
+        QTest::newRow("ArduPilot descends on the way to the loiter") << int(MAV_AUTOPILOT_ARDUPILOTMEGA) << true;
+    }
+}
+
+void MissionControllerTest::_gradientRangeCoversLandingApproach()
+{
+    QFETCH(int, autopilot);
+    QFETCH(bool, slopeToLoiter);
+
+    _initForVehicleType(static_cast<MAV_AUTOPILOT>(autopilot), MAV_TYPE_FIXED_WING);
+
+    const QGeoCoordinate home = Coord::zurich();
+    _missionController->setHomePosition(home);
+    auto* const wp1 = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(home.atDistanceAndAzimuth(100, 0), 1));
+    auto* const wp2 = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(home.atDistanceAndAzimuth(600, 0), 2));
+    auto* const landing = qobject_cast<LandingComplexItem*>(_missionController->insertLandItem(home.atDistanceAndAzimuth(1500, 0), 3));
+    QVERIFY(wp1 && wp2 && landing);
+    wp1->altitude()->setRawValue(250);
+    wp2->altitude()->setRawValue(200);
+    landing->finalApproachAltitude()->setRawValue(50);
+    landing->setFinalApproachCoordinate(home.atDistanceAndAzimuth(750, 0));
+
+    const double waypointGradient = qRadiansToDegrees(qAtan(-50.0 / 500.0));
+    const auto approachGradient = [landing] { return qRadiansToDegrees(qAtan(landing->altDifference() / landing->distance())); };
+
+    QVERIFY(landing->useLoiterToAlt()->rawValue().toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(qAbs(landing->altDifference() + 150.0) < kAltToleranceMeters && approachGradient() < 2 * waypointGradient, TestTimeout::mediumMs());
+    QTRY_VERIFY2_WITH_TIMEOUT(gradientMatches(_missionController->missionMinGradient(), slopeToLoiter ? approachGradient() : waypointGradient),
+                              qPrintable(QString::number(_missionController->missionMinGradient())), TestTimeout::mediumMs());
+
+    landing->useLoiterToAlt()->setRawValue(false);
+    QTRY_VERIFY2_WITH_TIMEOUT(gradientMatches(_missionController->missionMinGradient(), approachGradient()), qPrintable(QString::number(_missionController->missionMinGradient())),
+                              TestTimeout::mediumMs());
+}
+
+void MissionControllerTest::_gradientRangeNeedsTheAltitudeOfEveryLeg_data()
+{
+    QTest::addColumn<int>("terrainFrameCommand");
+    QTest::addColumn<int>("terrainFrameIndex");
+    QTest::addColumn<bool>("knownWithoutTerrain");
+
+    // The known leg after the unknown ones must not bring the range back
+    QTest::newRow("counted leg") << int(MAV_CMD_NAV_WAYPOINT) << 2 << false;
+    QTest::newRow("left out leg") << int(MAV_CMD_NAV_LOITER_TO_ALT) << 4 << true;
+}
+
+void MissionControllerTest::_gradientRangeNeedsTheAltitudeOfEveryLeg()
+{
+    QFETCH(int, terrainFrameCommand);
+    QFETCH(int, terrainFrameIndex);
+    QFETCH(bool, knownWithoutTerrain);
+
+    _initForVehicleType(MAV_AUTOPILOT_PX4, MAV_TYPE_FIXED_WING);
+
+    const QGeoCoordinate home = Coord::zurich();
+    _missionController->setHomePosition(home);
+    for (int i = 1; i <= 4; i++) {
+        QVERIFY(_missionController->insertSimpleMissionItem(home.atDistanceAndAzimuth(500 * i, 0), i));
+    }
+    auto* const terrainItem = _missionController->visualItems()->value<SimpleMissionItem*>(terrainFrameIndex);
+    QVERIFY(terrainItem);
+    terrainItem->setCommand(terrainFrameCommand);
+    terrainItem->setAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrameTerrain);
+
+    // The recalculation is already queued, while the terrain is only requested after a delay
+    QSignalSpy gradientRangeSpy(_missionController, &MissionController::missionGradientRangeChanged);
+    QVERIFY(gradientRangeSpy.wait(TestTimeout::mediumMs()));
+    QVERIFY(qIsNaN(terrainItem->amslEntryAlt()));
+    QCOMPARE(!qIsNaN(_missionController->missionMinGradient()), knownWithoutTerrain);
+    QCOMPARE(!qIsNaN(_missionController->missionMaxGradient()), knownWithoutTerrain);
+
+    QTRY_VERIFY_WITH_TIMEOUT(!qIsNaN(terrainItem->amslEntryAlt()), TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(!qIsNaN(_missionController->missionMinGradient()) && !qIsNaN(_missionController->missionMaxGradient()), TestTimeout::mediumMs());
+}
+
+void MissionControllerTest::_gradientRangeFollowsTakeoffAltitude()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot support not registered in this build");
+    }
+
+    _initForVehicleType(MAV_AUTOPILOT_ARDUPILOTMEGA, MAV_TYPE_VTOL_TAILSITTER_QUADROTOR);
+
+    const QGeoCoordinate home = Coord::zurich();
+    _missionController->setHomePosition(home);
+    // Changing the command of a waypoint does not create a TakeoffMissionItem
+    auto* const takeoff = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(home, 1));
+    auto* const waypoint = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(home.atDistanceAndAzimuth(500, 0), 2));
+    QVERIFY(takeoff && waypoint);
+    takeoff->setCommand(MAV_CMD_NAV_VTOL_TAKEOFF);
+    takeoff->altitude()->setRawValue(100);
+    waypoint->altitude()->setRawValue(150);
+
+    // The arrival of the terrain heights recalculates the range as well
+    const auto* const settingsItem = _missionController->visualItems()->value<VisualMissionItem*>(0);
+    QTRY_VERIFY_WITH_TIMEOUT(!qIsNaN(waypoint->terrainAltitude()) && !qIsNaN(settingsItem->terrainAltitude()), TestTimeout::mediumMs());
+    const double climb = qRadiansToDegrees(qAtan(50.0 / 500.0));
+    QTRY_VERIFY2_WITH_TIMEOUT(
+        gradientMatches(_missionController->missionMaxGradient(), climb), qPrintable(QString::number(_missionController->missionMaxGradient())), TestTimeout::mediumMs());
+
+    takeoff->altitude()->setRawValue(150);
+    QTRY_VERIFY2_WITH_TIMEOUT(
+        gradientMatches(_missionController->missionMaxGradient(), 0), qPrintable(QString::number(_missionController->missionMaxGradient())), TestTimeout::mediumMs());
 }
 
 void MissionControllerTest::_testMissionReposition()

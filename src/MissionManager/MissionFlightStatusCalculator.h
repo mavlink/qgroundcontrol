@@ -35,10 +35,14 @@ public:
     static double calcDistanceToHome(VisualMissionItem* currentItem, VisualMissionItem* homeItem);
 
 private:
+    bool _inForwardFlight(const Vehicle* controllerVehicle) const;
+    void _setGradientRangeUnknown();
+    void _updateGradientRange(Vehicle* controllerVehicle, const VisualMissionItem* item, double distance, double altDifference);
     void _updateBatteryInfo(int waypointIndex);
     void _addHoverTime(double hoverTime, double hoverDistance, int waypointIndex);
     void _addCruiseTime(double cruiseTime, double cruiseDistance, int waypointIndex);
     void _addTimeDistance(Vehicle* controllerVehicle, bool vtolInHover, double hoverTime, double cruiseTime, double extraTime, double distance, int seqNum);
 
     MissionFlightStatus_t _status{};
+    bool _gradientRangeKnown = true;  ///< false once the altitudes of a leg that counts are unknown
 };

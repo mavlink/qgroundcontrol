@@ -5,6 +5,8 @@
 struct MissionFlightStatus_t
 {
     double maxTelemetryDistance;
+    double minGradient;  ///< Steepest descent of the forward flight legs between waypoints in degrees, NaN if there are none or the altitudes of one are unknown
+    double maxGradient;  ///< Steepest climb, as minGradient
     double totalDistance;
     double plannedDistance;
     double totalTime;

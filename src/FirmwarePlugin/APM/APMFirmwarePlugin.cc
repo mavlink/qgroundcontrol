@@ -71,6 +71,7 @@ bool APMFirmwarePlugin::isCapable(const Vehicle* vehicle, FirmwareCapabilities c
     uint32_t available = SetFlightModeCapability | PauseVehicleCapability | GuidedModeCapability | ROIModeCapability;
     if (vehicle->fixedWing()) {
         available |= TakeoffVehicleCapability;
+        available |= LoiterToAltSlopeCapability;
     } else if (vehicle->multiRotor()) {
         available |= TakeoffVehicleCapability;
         available |= GuidedTakeoffCapability;
@@ -78,6 +79,8 @@ bool APMFirmwarePlugin::isCapable(const Vehicle* vehicle, FirmwareCapabilities c
     } else if (vehicle->vtol()) {
         available |= TakeoffVehicleCapability;
         available |= GuidedTakeoffCapability;
+        available |= LoiterToAltSlopeCapability;
+        available |= VTOLVerticalLandCapability;
     } else if (vehicle->sub()) {
         available |= ChangeHeadingCapability;
     }

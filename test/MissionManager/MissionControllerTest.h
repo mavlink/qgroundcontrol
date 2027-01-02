@@ -17,6 +17,13 @@ private slots:
     void _testLoiterTurnsDistance();
     void _timeFromStartIsArrivalTime();
     void _timeFromStartIncludesClimbAndSurveyDelay();
+    void _gradientRangeCoversForwardFlightLegs_data();
+    void _gradientRangeCoversForwardFlightLegs();
+    void _gradientRangeCoversLandingApproach_data();
+    void _gradientRangeCoversLandingApproach();
+    void _gradientRangeNeedsTheAltitudeOfEveryLeg_data();
+    void _gradientRangeNeedsTheAltitudeOfEveryLeg();
+    void _gradientRangeFollowsTakeoffAltitude();
     void _testMissionReposition();
     void _testMissionOffset_data();
     void _testMissionOffset();
