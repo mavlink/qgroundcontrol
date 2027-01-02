@@ -60,7 +60,11 @@ std::optional<TerrainSample> TerrainSample::at(const QGeoCoordinate& coordinate)
         // the longitude: the projected x can round to either side of the edge.
         x = 0.0;
     }
+    return atPixel(x, y);
+}
 
+TerrainSample TerrainSample::atPixel(double x, double y)
+{
     TerrainSample sample;
     sample._tile.x = qBound(0, static_cast<int>(std::floor(x / TerrainTile::kSizePixels)), TerrainTile::kTilesPerSide - 1);
     sample._tile.y = qBound(0, static_cast<int>(std::floor(y / TerrainTile::kSizePixels)), TerrainTile::kTilesPerSide - 1);

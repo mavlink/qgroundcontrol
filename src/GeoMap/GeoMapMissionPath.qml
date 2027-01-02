@@ -579,6 +579,7 @@ GeoMapItem {
                     fragmentShader: "shaders/flightpath.frag"
 
                     property real lineWidth: root.lineWidth
+                    property real innerWidth: 0
                     property real screenFactor: root._screenFactor
                     property color pathColor: root.lineColor
                     property color highlightColor: root.collisionColor

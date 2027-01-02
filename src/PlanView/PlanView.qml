@@ -36,6 +36,9 @@ Item {
     // This is the center rectangle of the map which is not obscured by tools
     readonly property rect  _centerViewport: Qt.rect(_leftToolWidth + _margin, _margin, mainPlanViewArea.width - _leftToolWidth - _rightToolWidth - (_margin * 2), (missionStatus.visible ? missionStatus.y : mainPlanViewArea.height - _margin) - _margin)
 
+    // The altitudes of a mission on the ground or in the water are not those of a flight
+    readonly property bool _planFlies: !_planMasterController.controllerVehicle.rover && !_planMasterController.controllerVehicle.sub
+
     readonly property int _layerMission: PlanEditLayers.layerMission
     readonly property int _layerPlan: PlanEditLayers.layerPlan
     readonly property int _layerFence: PlanEditLayers.layerFence
@@ -206,6 +209,15 @@ Item {
         }
     }
 
+    MissionSight {
+        id: sight
+        missionController: _root._missionController
+        enabled: sightButton.checked && _root._planFlies
+        observerHeight: _root._planViewSettings.sightObserverHeight.rawValue
+        useObstacles: _root._planViewSettings.sightUseObstacles.rawValue
+        obstacleFolder: _root._planViewSettings.sightObstacleFolder.rawValue
+    }
+
     Connections {
         target: _missionController
 
@@ -333,6 +345,7 @@ Item {
             rallyInteractive: _root._editingLayer == _root._layerRally
             fenceOpacity: _root._editingLayer == _root._layerFence ? 1 : _root._nonInteractiveOpacity
             fenceInteractive: _root._editingLayer == _root._layerFence
+            missionSight: sight
             showControls: true
             showScale: true
             controlsLeftMargin: _root._leftToolWidth + _root._toolsMargin
@@ -512,6 +525,20 @@ Item {
                 property real _buttonImplicitWidth: ScreenTools.defaultFontPixelHeight * 1.5
                 property real _buttonImageMargins: _buttonImplicitWidth * 0.15
 
+                PlanPanelIconButton {
+                    id: sightButton
+                    objectName: "planView_sightButton"
+                    Layout.bottomMargin: _root._toolsMargin
+                    implicitHeight: missionStatsButtonLayout._buttonImplicitWidth
+                    padding: missionStatsButtonLayout._buttonImageMargins
+                    iconSource: "/res/line-of-sight.svg"
+                    accessibleName: qsTr("Line of sight")
+                    checkable: true
+                    visible: _root._planFlies
+                    ToolTip.text: accessibleName
+                    ToolTip.visible: hovered
+                }
+
                 Rectangle {
                     id: terrainButton
                     implicitWidth: missionStatsButtonLayout._buttonImplicitWidth
@@ -592,23 +619,42 @@ Item {
                 }
             }
 
-            TerrainStatus {
-                id: terrainStatus
+            ColumnLayout {
                 Layout.alignment: Qt.AlignBottom
                 Layout.fillWidth: true
-                maximumHeight: mainPlanViewArea.height * 0.6
-                missionController: _missionController
-                visible: terrainButton.checked
-                onSetCurrentSeqNum: (seqNum) => _missionController.setCurrentPlanViewSeqNum(seqNum, true)
-                onShowOnMap: (coordinate) => editorMap.center = coordinate
-            }
+                Layout.fillHeight: false
+                spacing: 0
 
-            MissionStats {
-                id: missionStats
-                Layout.alignment: Qt.AlignBottom
-                Layout.fillWidth: true
-                visible: missionStatsButton.checked
-                planMasterController: _root._planMasterController
+                MissionSightPanel {
+                    id: sightPanel
+                    objectName: "planView_sightPanel"
+                    Layout.fillWidth: true
+                    // Beside the tool strip, so that no other item has to make room for it. The button that was just pressed stays
+                    // under the finger.
+                    Layout.leftMargin: Math.max(0, _root._leftToolWidth + _root._toolsMargin - missionStatus.x - missionStatsButtonLayout.width)
+                    Layout.maximumHeight: mainPlanViewArea.height * 0.5     // Scrolls beyond this
+                    missionSight: sight
+                    visible: sight.enabled
+                }
+
+                TerrainStatus {
+                    id: terrainStatus
+                    objectName: "planView_terrainStatus"
+                    Layout.fillWidth: true
+                    maximumHeight: mainPlanViewArea.height * (sightPanel.visible ? 0.4 : 0.6)
+                    missionController: _missionController
+                    missionSight: sight
+                    visible: terrainButton.checked
+                    onSetCurrentSeqNum: (seqNum) => _missionController.setCurrentPlanViewSeqNum(seqNum, true)
+                    onShowOnMap: (coordinate) => editorMap.center = coordinate
+                }
+
+                MissionStats {
+                    id: missionStats
+                    Layout.fillWidth: true
+                    visible: missionStatsButton.checked
+                    planMasterController: _root._planMasterController
+                }
             }
         }
     }

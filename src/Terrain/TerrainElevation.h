@@ -19,6 +19,16 @@ class QNetworkAccessManager;
 class TerrainDataMonitor;
 class TerrainTileLoader;
 
+/// Decoded tiles, for work on many heights off the main thread. A tile shares its heights, so a copy
+/// costs nothing.
+struct TerrainTiles
+{
+    TerrainStatus status = TerrainStatus::Unavailable;
+    QHash<TerrainTile::Key, TerrainTile> tiles;  ///< those asked for that could be had: all of them if ok()
+
+    bool ok() const { return status == TerrainStatus::Ok; }
+};
+
 /// Terrain heights from the QGC terrain tiles (QGCTerrainElevationProvider), read at their highest
 /// zoom as the generator defines them: see TerrainSample.
 ///
@@ -66,6 +76,14 @@ public:
     /// @param context and @param done as for requestHeights
     [[nodiscard]] TerrainRequest requestPathHeights(const QList<QGeoCoordinate>& path, const QObject* context, std::function<void(const TerrainPathHeights& result)> done);
 
+    /// Return the available tiles for @a keys once every request has loaded or stalled. An empty request succeeds.
+    /// @param context and @param done as for requestHeights
+    [[nodiscard]] TerrainRequest requestTiles(const QSet<TerrainTile::Key>& keys, const QObject* context, std::function<void(const TerrainTiles& result)> done);
+
+signals:
+    /// A tile missing from an earlier requestTiles result has loaded. Callers can request it again.
+    void missingTileLoaded();
+
 private:
     enum class Readiness
     {
@@ -97,7 +115,8 @@ private:
         qint64 lastUsed = 0;  ///< of the monotonic _useCounter, not a time
     };
 
-    TerrainRequest _addRequest(const QList<QGeoCoordinate>& coordinates, TerrainStatus status, const QObject* context,
+    /// @param sampleSet nothing if a coordinate is outside the coverage of the tiles
+    TerrainRequest _addRequest(std::optional<SampleSet> sampleSet, TerrainStatus status, const QObject* context,
                                std::function<void(TerrainStatus status, const QList<double>& heights)> done);
     /// @return nothing if a coordinate is outside the coverage of the tiles
     static std::optional<SampleSet> _sampleSet(const QList<QGeoCoordinate>& coordinates);
@@ -127,6 +146,7 @@ private:
     QHash<TerrainTile::Key, DecodedTile> _tiles;
     qint64 _useCounter = 0;
     QHash<TerrainTile::Key, qint64> _failed;  ///< when the last load failed, ms since epoch; kept until it loads
+    QSet<TerrainTile::Key> _leftOut;          ///< tiles missing from a requestTiles result, until they load
     QElapsedTimer _failureWarnTimer;          ///< restarted with each warning of a tile that did not load
 
     static constexpr qint64 kFailedTileBackoffMs = 5000;

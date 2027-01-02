@@ -12,6 +12,8 @@ GeoMapItem {
 
     property var coordinates: []    ///< QGeoCoordinates with their altitude (AMSL, as drawn)
     property real lineWidth: 2
+    /// Width left open along the middle, for a path that runs there: at the same depth the two would take turns
+    property real innerWidth: 0
     property color lineColor: "white"
     /// Raises the whole path. Applied at the anchor, so a change does not rebuild the path.
     property real altitudeBias: 0
@@ -64,6 +66,7 @@ GeoMapItem {
                     fragmentShader: "shaders/flightpath.frag"
 
                     property real lineWidth: root.lineWidth
+                    property real innerWidth: root.innerWidth
                     // Pixel-to-scene-unit factor at unit distance; the shader scales it by each vertex's own
                     // camera distance
                     property real screenFactor: root._camera ? root._camera.unitsPerPixelAtUnitDistance : 0

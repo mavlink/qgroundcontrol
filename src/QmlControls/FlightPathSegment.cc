@@ -154,6 +154,34 @@ QGeoCoordinate FlightPathSegment::coordinateAtDistance(double distance) const
     return QGeoCoordinate(point.latitude(), point.longitude());
 }
 
+QGeoCoordinate FlightPathSegment::pointAtDistance(double distance) const
+{
+    QGeoCoordinate point = coordinateAtDistance(distance);
+    if (!point.isValid()) {
+        return point;
+    }
+    if ((_segmentType != SegmentTypeTerrainFrame) || (_totalDistance <= 0)) {
+        point.setAltitude(amslAltitudeAtDistance(distance));
+        return point;
+    }
+
+    // Heights retained while a query runs belong to the previous position of this leg.
+    const int last = static_cast<int>(_amslTerrainHeights.count()) - 1;
+    if (_terrainQueryPending || (last < 1)) {
+        return point;
+    }
+
+    // Straight legs use QGeoCoordinate distances, but the terrain query samples a WGS84 geodesic.
+    // Both include the two endpoints at fractions 0 and 1. Their lengths in meters can differ.
+    const double position = qBound(0.0, distance / _totalDistance, 1.0) * last;
+    const int span = qMin(qFloor(position), last - 1);
+    const double spacing = _totalDistance / last;
+    const double startAlt = terrainFrameAltitudeAt(span, span * spacing);
+    const double endAlt = terrainFrameAltitudeAt(span + 1, (span + 1) * spacing);
+    point.setAltitude(startAlt + ((endAlt - startAlt) * (position - span)));
+    return point;
+}
+
 TerrainClearance::Leg FlightPathSegment::clearanceLeg(SegmentType type) const
 {
     TerrainClearance::Leg leg{.length = _totalDistance, .samples = _clearanceSamples()};

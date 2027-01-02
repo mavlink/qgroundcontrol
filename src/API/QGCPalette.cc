@@ -90,6 +90,7 @@ void QGCPalette::_buildMap()
     // Must stand out from mapMissionTrajectory, which they are drawn on
     DECLARE_QGC_SINGLE_COLOR(mapTerrainClearanceHit,        "#ff0000")
     DECLARE_QGC_SINGLE_COLOR(mapTerrainClearanceLow,        "#ffff00")
+    DECLARE_QGC_SINGLE_COLOR(mapMissionHidden,              qRgb(230, 0, 230))
     DECLARE_QGC_SINGLE_COLOR(surveyPolygonInterior,         "green")
     DECLARE_QGC_SINGLE_COLOR(surveyPolygonTerrainCollision, "red")
     // Badge fills sized for indicatorText (white) at >= 4.5:1 contrast in either theme

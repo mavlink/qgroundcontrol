@@ -61,6 +61,9 @@ public:
     /// @return nothing if @a coordinate is invalid or beyond kMaxLatitude
     static std::optional<TerrainSample> at(const QGeoCoordinate& coordinate);
 
+    /// @param x and @param y in pixels of the whole world from its north-west corner
+    static TerrainSample atPixel(double x, double y);
+
     /// The tile the coordinate lies in
     TerrainTile::Key tile() const { return _tile; }
 

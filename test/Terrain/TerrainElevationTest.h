@@ -12,6 +12,9 @@ private slots:
     void _testOutsideCoverage();
     void _testPathHeights();
     void _testPathNeedsTwoCoordinates();
+    void _testTiles();
+    void _testTileOutOfReachIsLeftOutUntilItLoads();
+    void _testTileLeftOutForTheVersionCheckIsAnnounced();
     void _testCancelledAndOrphanedRequestsAreNotAnswered();
     void _testCallbackMayRequestAgain();
     void _testTileFromNetworkWaitsForTheVersionCheck();

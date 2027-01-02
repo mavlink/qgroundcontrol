@@ -7,6 +7,7 @@ qt_add_library(
     QGCTerrain STATIC
     TerrainClearance.cc
     TerrainElevation.cc
+    TerrainSight.cc
     TerrainTile.cc
     TerrainTileLoader.cc
 )
@@ -18,6 +19,7 @@ target_sources(
             TerrainClearance.h
             TerrainElevation.h
             TerrainRequest.h
+            TerrainSight.h
             TerrainTile.h
             TerrainTileLoader.h
 )

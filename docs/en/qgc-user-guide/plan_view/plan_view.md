@@ -244,6 +244,12 @@ Keep these limits in mind when you judge the clearance:
 - The flight back to the launch point at the end of a mission is not checked, because the vehicle chooses that path.
 - Rovers and submarines only get the profile, without any check.
 
+### Line of Sight {#line_of_sight}
+
+Select **Line of sight** (the eye button) to highlight the parts of the mission hidden from the planned home position.
+The map and the **Profile** view show those sections in magenta.
+See [Line of Sight](plan_line_of_sight.md) for details, including how to use local tree and building heights.
+
 ## Troubleshooting
 
 ### Mission (Plan) Upload/Download Failures {#plan_transfer_fail}
