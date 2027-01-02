@@ -1,14 +1,18 @@
 #include "MissionControllerFlightPathTest.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtMath>
 #include <QtTest/QSignalSpy>
 
 #include "FlightPathSegment.h"
 #include "MissionController.h"
 #include "MissionSettingsItem.h"
+#include "QGCMath.h"
 #include "QmlObjectListModel.h"
 #include "SimpleMissionItem.h"
+#include "SurveyComplexItem.h"
 #include "TerrainElevation.h"
+#include "TerrainProfile.h"
 #include "TerrainTest.h"
 #include "TestFixtures.h"
 #include "UnitTestCoords.h"
@@ -251,6 +255,72 @@ void MissionControllerFlightPathTest::_testSegmentMidpointIsHalfwayAlongTheLeg()
         // The curve leaves the chord between the two ends, so their midpoint is not on it
         QVERIFY(midpoint.distanceTo(origin.atDistanceAndAzimuth(150, 90)) > 5.0);
     }
+}
+
+void MissionControllerFlightPathTest::_testSurveyFollowsTheHomeAltitude()
+{
+    _initForVehicleType(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
+    const auto moveHome = [this](QGeoCoordinate place, double altitude) {
+        place.setAltitude(altitude);
+        _missionController->setHomePosition(place);
+    };
+    const QGeoCoordinate hilltop = TerrainTest::hillRegion().center();
+    const QGeoCoordinate valley = hilltop.atDistanceAndAzimuth(1000, 270);
+    const double hilltopHeight = UnitTestTerrainData::heightAt(hilltop);
+    const double valleyHeight = UnitTestTerrainData::heightAt(valley);
+
+    // Planned from the hilltop, a survey over the hill is clear of it
+    moveHome(hilltop, hilltopHeight);
+    auto* const survey = qobject_cast<SurveyComplexItem*>(_missionController->insertComplexMissionItem(SurveyComplexItem::canonicalName, hilltop, -1));
+    QVERIFY(survey);
+    survey->surveyAreaPolygon()->appendVertices(QList<QGeoCoordinate>{
+        hilltop.atDistanceAndAzimuth(100, 315), hilltop.atDistanceAndAzimuth(100, 45), hilltop.atDistanceAndAzimuth(100, 135), hilltop.atDistanceAndAzimuth(100, 225)});
+    const double heightAboveHome = survey->cameraCalc()->distanceToSurface()->rawValue().toDouble();
+    const QmlObjectListModel* const segments = survey->flightPathSegments();
+    // Within 1 m: the height at the center of a terrain tile's pixel is not exactly that of the hilltop
+    const auto segmentsFollow = [segments, heightAboveHome](double homeAltitude) {
+        const double altitude = homeAltitude + heightAboveHome;
+        for (int i = 0; i < segments->count(); i++) {
+            const FlightPathSegment* const segment = segments->value<FlightPathSegment*>(i);
+            // False for an altitude that is not known (NaN), too
+            const bool atAltitude = QGC::fuzzyCompare(segment->coord1AMSLAlt(), altitude, 1.0) && QGC::fuzzyCompare(segment->coord2AMSLAlt(), altitude, 1.0);
+            if (segment->amslTerrainHeights().isEmpty() || !atAltitude) {
+                return false;
+            }
+        }
+        return segments->count() > 0;
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(segmentsFollow(hilltopHeight), TestTimeout::longMs());
+    QVERIFY(!survey->terrainCollision());
+
+    // Dragging home preserves its altitude. Dragging the multicopter takeoff item can leave it unknown.
+    QSignalSpy rebuildSpy(segments, &QAbstractItemModel::modelReset);
+    moveHome(hilltop.atDistanceAndAzimuth(500, 270), hilltopHeight);
+    QVERIFY(segmentsFollow(hilltopHeight));
+    moveHome(valley, qQNaN());
+    QVERIFY(segmentsFollow(hilltopHeight));
+
+    // Planned from the valley, the same survey runs into the hill
+    moveHome(valley, valleyHeight);
+    QVERIFY(segmentsFollow(valleyHeight));
+    QVERIFY(survey->terrainCollision());
+    const TerrainProfile* const profile = _missionController->terrainProfile();
+    QVERIFY(profile);
+    QTRY_VERIFY_WITH_TIMEOUT(!profile->patternHitPath().isEmpty(), TestTimeout::mediumMs());
+    QCOMPARE(rebuildSpy.count(), 0);
+
+    // Rebuild twice before the terrain replies. Only the second set of segments can contribute to the warning.
+    for (int i = 0; i < 2; ++i) {
+        survey->setCoordinate(survey->coordinate().atDistanceAndAzimuth(10, 0));
+        QCoreApplication::sendPostedEvents(survey, QEvent::MetaCall);
+    }
+    QCOMPARE(rebuildSpy.count(), 2);
+    QCoreApplication::sendPostedEvents(TerrainElevation::instance(), QEvent::MetaCall);
+    QTRY_VERIFY_WITH_TIMEOUT(segmentsFollow(valleyHeight) && survey->terrainCollision(), TestTimeout::longMs());
+    moveHome(hilltop, hilltopHeight);
+    QVERIFY(segmentsFollow(hilltopHeight));
+    QVERIFY(!survey->terrainCollision());
+    QTRY_VERIFY_WITH_TIMEOUT(profile->patternHitPath().isEmpty(), TestTimeout::mediumMs());
 }
 
 void MissionControllerFlightPathTest::_testLegFromHomeStartsAtTakeoffAltitude_data()
