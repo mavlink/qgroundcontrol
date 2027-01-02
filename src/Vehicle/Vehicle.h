@@ -1078,6 +1078,7 @@ private:
     float _loadProgress = 0.0f;
 
     QMap<QString, QTime> _noisySpokenPrearmMap;  ///< Used to prevent PreArm messages from being spoken too often
+    qint64 _lastFenceStatusUpdate = 0;           ///< Used to prevent fence breaches from being spoken too often, msecs since epoch
 
     // Orbit status values
     bool _orbitActive = false;

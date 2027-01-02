@@ -104,7 +104,7 @@ private:
     static QString _replaceAbbreviations(const QString& input);
 
     /// Returns the spoken form of an abbreviation token, or an empty string if none.
-    /// _textHash ignores case; _spelledAcronyms matches all-caps only.
+    /// Ignores case.
     static QString _spokenAbbreviation(const QString& token);
 
     /// Replaces negative signs with the word "negative".
