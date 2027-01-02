@@ -9,6 +9,16 @@
 
 QGC_LOGGING_CATEGORY(CameraSectionLog, "Plan.CameraSection")
 
+namespace {
+
+/// Earlier versions of QGC sent NaN for all cameras
+bool targetsAllCameras(double targetCameraId)
+{
+    return targetCameraId == 0 || qIsNaN(targetCameraId);
+}
+
+}  // namespace
+
 QMap<QString, FactMetaData*> CameraSection::_metaDataMap;
 
 CameraSection::CameraSection(PlanMasterController* masterController, QObject* parent)
@@ -94,7 +104,10 @@ int CameraSection::itemCount(void) const
     if (_specifyCameraMode) {
         itemCount++;
     }
-    if (_cameraActionFact.rawValue().toInt() != CameraActionNone) {
+    const int cameraAction = _cameraActionFact.rawValue().toInt();
+    if (cameraAction == StopTakingPhotos) {
+        itemCount += stopTakingPhotosCommandCount();
+    } else if (cameraAction != CameraActionNone) {
         itemCount++;
     }
 
@@ -143,10 +156,11 @@ void CameraSection::appendSectionItems(QList<MissionItem*>& items, QObject* miss
         case TakePhotosIntervalTime:
             item = new MissionItem(
                 nextSequenceNumber++, MAV_CMD_IMAGE_START_CAPTURE, MAV_FRAME_MISSION,
-                0,                                                // Reserved (Set to 0)
+                0,                                                // All cameras
                 _cameraPhotoIntervalTimeFact.rawValue().toInt(),  // Interval
                 0,                                                // Unlimited photo count
-                qQNaN(), qQNaN(), qQNaN(), qQNaN(),               // reserved
+                0,                                                // Sequence number not used (ArduPilot rejects NaN in param 1-4)
+                qQNaN(), qQNaN(), qQNaN(),                        // reserved
                 true,                                             // autoContinue
                 false,                                            // isCurrentItem
                 missionItemParent);
@@ -167,11 +181,13 @@ void CameraSection::appendSectionItems(QList<MissionItem*>& items, QObject* miss
         case TakeVideo:
             item = new MissionItem(
                 nextSequenceNumber++, MAV_CMD_VIDEO_START_CAPTURE, MAV_FRAME_MISSION,
-                0,                                            // Reserved (Set to 0)
-                VIDEO_CAPTURE_STATUS_INTERVAL,                // CAMERA_CAPTURE_STATUS (default to every 5 seconds)
-                qQNaN(), qQNaN(), qQNaN(), qQNaN(), qQNaN(),  // reserved
-                true,                                         // autoContinue
-                false,                                        // isCurrentItem
+                0,                              // All streams
+                VIDEO_CAPTURE_STATUS_INTERVAL,  // CAMERA_CAPTURE_STATUS (default to every 5 seconds)
+                0,                              // All cameras
+                0,                              // Not used (ArduPilot rejects NaN in param 1-4)
+                qQNaN(), qQNaN(), qQNaN(),      // reserved
+                true,                           // autoContinue
+                false,                          // isCurrentItem
                 missionItemParent);
             break;
 
@@ -186,7 +202,7 @@ void CameraSection::appendSectionItems(QList<MissionItem*>& items, QObject* miss
         case TakePhoto:
             item = new MissionItem(
                 nextSequenceNumber++, MAV_CMD_IMAGE_START_CAPTURE, MAV_FRAME_MISSION,
-                0,                          // Reserved (Set to 0)
+                0,                          // All cameras
                 0,                          // Interval (none)
                 1,                          // Take 1 photo
                 _takePhotoSequence++,       // Increasing sequence number
@@ -214,10 +230,11 @@ void CameraSection::appendStopTakingPhotos(QList<MissionItem*>& items, int& seqN
     items.append(item);
     item = new MissionItem(
         seqNum++, MAV_CMD_IMAGE_STOP_CAPTURE, MAV_FRAME_MISSION,
-        0,                                                     // Reserved (Set to 0)
-        qQNaN(), qQNaN(), qQNaN(), qQNaN(), qQNaN(), qQNaN(),  // reserved
-        true,                                                  // autoContinue
-        false,                                                 // isCurrentItem
+        0,                          // All cameras
+        0, 0, 0,                    // Not used (ArduPilot rejects NaN in param 1-4)
+        qQNaN(), qQNaN(), qQNaN(),  // reserved
+        true,                       // autoContinue
+        false,                      // isCurrentItem
         missionItemParent);
     items.append(item);
 }
@@ -226,10 +243,12 @@ void CameraSection::appendStopTakingVideo(QList<MissionItem*>& items, int& seqNu
 {
     MissionItem* item = new MissionItem(
         seqNum++, MAV_CMD_VIDEO_STOP_CAPTURE, MAV_FRAME_MISSION,
-        0,                                                     // Reserved (Set to 0)
-        qQNaN(), qQNaN(), qQNaN(), qQNaN(), qQNaN(), qQNaN(),  // reserved
-        true,                                                  // autoContinue
-        false,                                                 // isCurrentItem
+        0,                          // All streams
+        0,                          // All cameras
+        0, 0,                       // Not used (ArduPilot rejects NaN in param 1-4)
+        qQNaN(), qQNaN(), qQNaN(),  // reserved
+        true,                       // autoContinue
+        false,                      // isCurrentItem
         missionItemParent);
     items.append(item);
 }
@@ -382,7 +401,10 @@ bool CameraSection::_scanTakeVideo(QmlObjectListModel* visualItems, int scanInde
     if (item) {
         MissionItem& missionItem = item->missionItem();
         if ((MAV_CMD) item->command() == MAV_CMD_VIDEO_START_CAPTURE) {
-            if (missionItem.param1() == 0 && missionItem.param2() == VIDEO_CAPTURE_STATUS_INTERVAL) {
+            // MAVLink sends the interval as a float, and ArduPilot returns 0 since it doesn't store it
+            const float statusInterval = static_cast<float>(missionItem.param2());
+            if (missionItem.param1() == 0 && (statusInterval == static_cast<float>(VIDEO_CAPTURE_STATUS_INTERVAL) || statusInterval == 0) &&
+                targetsAllCameras(missionItem.param3())) {
                 cameraAction()->setRawValue(TakeVideo);
                 visualItems->removeAt(scanIndex)->deleteLater();
                 return true;
@@ -402,7 +424,7 @@ bool CameraSection::scanStopTakingVideo(QmlObjectListModel* visualItems, int sca
     if (item) {
         MissionItem& missionItem = item->missionItem();
         if ((MAV_CMD) item->command() == MAV_CMD_VIDEO_STOP_CAPTURE) {
-            if (missionItem.param1() == 0) {
+            if (missionItem.param1() == 0 && targetsAllCameras(missionItem.param2())) {
                 if (removeScannedItems) {
                     visualItems->removeAt(scanIndex)->deleteLater();
                 }

@@ -178,28 +178,27 @@ void LandingComplexItemTest::_testRadiusChangeKeepsTheGlideSlopeStart()
 
 void LandingComplexItemTest::_testItemCount()
 {
-    QList<MissionItem*> items;
+    for (const bool useDoChangeSpeed : {false, true}) {
+        for (const bool stopTakingPhotos : {false, true}) {
+            for (const bool stopTakingVideo : {false, true}) {
+                _item->useDoChangeSpeed()->setRawValue(useDoChangeSpeed);
+                _item->stopTakingPhotos()->setRawValue(stopTakingPhotos);
+                _item->stopTakingVideo()->setRawValue(stopTakingVideo);
+                QList<MissionItem*> items;
+                _item->appendMissionItems(items, this);
+                QCOMPARE(items.count(),
+                         3 + (useDoChangeSpeed ? 1 : 0) + (stopTakingPhotos ? CameraSection::stopTakingPhotosCommandCount() : 0) +
+                             (stopTakingVideo ? CameraSection::stopTakingVideoCommandCount() : 0));
+                QCOMPARE(_item->lastSequenceNumber(), items.last()->sequenceNumber());
+            }
+        }
+    }
 
-    struct TestCase_s
-    {
-        bool stopTakingPhotos;
-        bool stopTakingVideo;
-    } rgTestCases[] = {
-        {false, false},
-        {false, true},
-        {true, false},
-        {true, true},
-    };
-
-    for (size_t i = 0; i < std::size(rgTestCases); i++) {
-        TestCase_s& testCase = rgTestCases[i];
-        _item->stopTakingPhotos()->setRawValue(testCase.stopTakingPhotos);
-        _item->stopTakingVideo()->setRawValue(testCase.stopTakingVideo);
-        _item->appendMissionItems(items, this);
-        QCOMPARE(items.count(),
-                 3 + (testCase.stopTakingPhotos * CameraSection::stopTakingPhotosCommandCount()) + (testCase.stopTakingVideo * CameraSection::stopTakingVideoCommandCount()));
-        QCOMPARE(items.count() - 1, _item->lastSequenceNumber());
-        items.clear();
+    for (Fact* const fact : {_item->useDoChangeSpeed(), _item->stopTakingPhotos(), _item->stopTakingVideo()}) {
+        QSignalSpy lastSequenceNumberChanged(_item, &LandingComplexItem::lastSequenceNumberChanged);
+        changeFactValue(fact);
+        QCOMPARE(lastSequenceNumberChanged.count(), 1);
+        QCOMPARE(lastSequenceNumberChanged.first().first().toInt(), _item->lastSequenceNumber());
     }
 }
 
@@ -262,28 +261,34 @@ void LandingComplexItemTest::_testScanForItems()
         {false, false, false}, {false, false, true}, {false, true, false}, {false, true, true}, {true, false, false}, {true, false, true}, {true, true, false}, {true, true, true},
     };
 
-    for (size_t i = 0; i < std::size(rgTestCases); i++) {
-        TestCase_s& testCase = rgTestCases[i];
-        qCDebug(UnitTestLog) << "stopTakingPhotos" << testCase.stopTakingPhotos << "stopTakingVideo" << testCase.stopTakingVideo << "useLoiterToAlt" << testCase.useLoiterToAlt;
-        _item->stopTakingPhotos()->setRawValue(testCase.stopTakingPhotos);
-        _item->stopTakingVideo()->setRawValue(testCase.stopTakingVideo);
-        _item->useLoiterToAlt()->setRawValue(testCase.useLoiterToAlt);
-        _item->appendMissionItems(rgMissionItems, this);
-        // Convert to simple visual items for _scan
-        QmlObjectListModel* visualItems = new QmlObjectListModel(this);
-        for (MissionItem* item : rgMissionItems) {
-            SimpleMissionItem* simpleItem = new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
-            simpleItem->missionItem() = *item;
-            visualItems->append(simpleItem);
+    for (const bool useDoChangeSpeed : {false, true}) {
+        _item->useDoChangeSpeed()->setRawValue(useDoChangeSpeed);
+        if (useDoChangeSpeed) {
+            _item->finalApproachSpeed()->setRawValue(12.9);
         }
-        QVERIFY(LandingComplexItem::_scanForItems(
-            visualItems, false /* flyView */, planController(), &SimpleLandingComplexItem::_isValidLandItem, &SimpleLandingComplexItem::_createItem));
-        QCOMPARE(visualItems->count(), 1);
-        SimpleLandingComplexItem* scannedItem = visualItems->value<SimpleLandingComplexItem*>(0);
-        QVERIFY(scannedItem);
-        _validateItem(scannedItem, _item);
-        visualItems->deleteLater();
-        rgMissionItems.clear();
+        for (size_t i = 0; i < std::size(rgTestCases); i++) {
+            TestCase_s& testCase = rgTestCases[i];
+            qCDebug(UnitTestLog) << "stopTakingPhotos" << testCase.stopTakingPhotos << "stopTakingVideo" << testCase.stopTakingVideo << "useLoiterToAlt" << testCase.useLoiterToAlt;
+            _item->stopTakingPhotos()->setRawValue(testCase.stopTakingPhotos);
+            _item->stopTakingVideo()->setRawValue(testCase.stopTakingVideo);
+            _item->useLoiterToAlt()->setRawValue(testCase.useLoiterToAlt);
+            _item->appendMissionItems(rgMissionItems, this);
+            // Convert to simple visual items for _scan
+            QmlObjectListModel* visualItems = new QmlObjectListModel(this);
+            for (MissionItem* item : rgMissionItems) {
+                SimpleMissionItem* simpleItem = new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
+                simpleItem->missionItem() = *item;
+                visualItems->append(simpleItem);
+            }
+            QVERIFY(LandingComplexItem::_scanForItems(
+                visualItems, false /* flyView */, planController(), &SimpleLandingComplexItem::_isValidLandItem, &SimpleLandingComplexItem::_createItem));
+            QCOMPARE(visualItems->count(), 1);
+            SimpleLandingComplexItem* scannedItem = visualItems->value<SimpleLandingComplexItem*>(0);
+            QVERIFY(scannedItem);
+            _validateItem(scannedItem, _item);
+            visualItems->deleteLater();
+            rgMissionItems.clear();
+        }
     }
 }
 
@@ -327,18 +332,16 @@ void LandingComplexItemTest::_testDoLandStartCoordinateByFirmware()
 void LandingComplexItemTest::_testOptionalCommandsByFirmware_data()
 {
     QTest::addColumn<int>("firmwareClass");
-    QTest::addColumn<bool>("stopCaptureByDefault");
     QTest::addColumn<bool>("supported");
 
-    QTest::newRow("PX4") << int(QGCMAVLink::FirmwareClassPX4) << true << true;
-    QTest::newRow("ArduPilot") << int(QGCMAVLink::FirmwareClassArduPilot) << false << true;
-    QTest::newRow("Betaflight") << int(QGCMAVLink::FirmwareClassBetaflight) << false << false;
+    QTest::newRow("PX4") << int(QGCMAVLink::FirmwareClassPX4) << true;
+    QTest::newRow("ArduPilot") << int(QGCMAVLink::FirmwareClassArduPilot) << true;
+    QTest::newRow("Betaflight") << int(QGCMAVLink::FirmwareClassBetaflight) << false;
 }
 
 void LandingComplexItemTest::_testOptionalCommandsByFirmware()
 {
     QFETCH(int, firmwareClass);
-    QFETCH(bool, stopCaptureByDefault);
     QFETCH(bool, supported);
 
     if ((firmwareClass == QGCMAVLink::FirmwareClassArduPilot) && !apmFirmwareSupported()) {
@@ -350,11 +353,24 @@ void LandingComplexItemTest::_testOptionalCommandsByFirmware()
 
     SettingsManager::instance()->appSettings()->offlineEditingFirmwareClass()->setRawValue(firmwareClass);
     SimpleLandingComplexItem item(planController(), false /* flyView */);
-    QCOMPARE(item.stopTakingPhotos()->rawValue().toBool(), stopCaptureByDefault);
-    QCOMPARE(item.stopTakingVideo()->rawValue().toBool(), stopCaptureByDefault);
+    QCOMPARE(item.stopTakingPhotos()->rawValue().toBool(), supported);
+    QCOMPARE(item.stopTakingVideo()->rawValue().toBool(), supported);
     QCOMPARE(item.stopPhotosSupported(), supported);
     QCOMPARE(item.stopVideoSupported(), supported);
     QCOMPARE(item.approachSpeedSupported(), supported);
+
+    // ArduPilot rejects the whole mission if these commands have NaN in params 1-4
+    QList<MissionItem*> missionItems;
+    item.appendMissionItems(missionItems, this);
+    int stopCommandCount = 0;
+    for (const MissionItem* const missionItem : missionItems) {
+        const MAV_CMD command = missionItem->command();
+        if ((command == MAV_CMD_DO_SET_CAM_TRIGG_DIST) || (command == MAV_CMD_IMAGE_STOP_CAPTURE) || (command == MAV_CMD_VIDEO_STOP_CAPTURE)) {
+            stopCommandCount++;
+            QVERIFY(!qIsNaN(missionItem->param1()) && !qIsNaN(missionItem->param2()) && !qIsNaN(missionItem->param3()) && !qIsNaN(missionItem->param4()));
+        }
+    }
+    QCOMPARE(stopCommandCount, supported ? 3 : 0);
 
     // A setting the plan already has is still offered so that it can be removed, without offering the other one
     for (const bool photos : {true, false}) {
@@ -434,7 +450,7 @@ void LandingComplexItemTest::_validateItem(LandingComplexItem* actualItem, Landi
     QCOMPARE(actualItem->useLoiterToAlt()->rawValue().toBool(), expectedItem->useLoiterToAlt()->rawValue().toBool());
     QCOMPARE(actualItem->finalApproachAltitude()->rawValue().toInt(), expectedItem->finalApproachAltitude()->rawValue().toInt());
     QCOMPARE(actualItem->useDoChangeSpeed()->rawValue().toBool(), expectedItem->useDoChangeSpeed()->rawValue().toBool());
-    QCOMPARE(actualItem->finalApproachSpeed()->rawValue().toInt(), expectedItem->finalApproachSpeed()->rawValue().toInt());
+    QCOMPARE(actualItem->finalApproachSpeed()->rawValue().toDouble(), expectedItem->finalApproachSpeed()->rawValue().toDouble());
     QCOMPARE(actualItem->landingAltitude()->rawValue().toInt(), expectedItem->landingAltitude()->rawValue().toInt());
     QCOMPARE(actualItem->landingHeading()->rawValue().toInt(), expectedItem->landingHeading()->rawValue().toInt());
     QCOMPARE(actualItem->landingDistance()->rawValue().toInt(), expectedItem->landingDistance()->rawValue().toInt());
