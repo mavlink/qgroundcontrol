@@ -34,6 +34,7 @@ qgc_add_qml_module(
         MissionItemMenu.qml
         MissionItemRow.qml
         MissionSettingsEditor.qml
+        MissionSightPanel.qml
         MissionStats.qml
         MissionTabPage.qml
         PlanEditLayers.qml
@@ -96,6 +97,7 @@ qt_add_resources(
         "${CMAKE_SOURCE_DIR}/resources/chevron-double-left.svg"
         "${CMAKE_SOURCE_DIR}/resources/DropArrow.svg"
         "${CMAKE_SOURCE_DIR}/resources/gear-black.svg"
+        "${CMAKE_SOURCE_DIR}/resources/line-of-sight.svg"
         "${CMAKE_SOURCE_DIR}/resources/RallyPoint.svg"
         "${CMAKE_SOURCE_DIR}/resources/sliders.svg"
         "${CMAKE_SOURCE_DIR}/resources/SaveToDisk.svg"

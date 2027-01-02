@@ -25,6 +25,7 @@ private slots:
     void _flyViewChecksTheSameLegs_data();
     void _flyViewChecksTheSameLegs();
     void _editsAreFollowed();
+    void _sightKeepsTheTerrainWarningInBothViews();
     void _roverHasNoClearance();
     void _unitsAreFollowed();
     void _missingTerrainIsNeverClear();

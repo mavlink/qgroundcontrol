@@ -86,6 +86,8 @@ TransectStyleComplexItem::TransectStyleComplexItem(PlanMasterController* masterC
     // The type of the leg which arrives at the item depends on the frame
     connect(&_cameraCalc, &CameraCalc::distanceModeChanged, _missionController, &MissionController::_recalcFlightPathSegmentsSignal);
 
+    connect(_missionController, &MissionController::plannedHomePositionChanged, this, &TransectStyleComplexItem::_updateFlightPathSegmentAltitudes);
+
     connect(&_hoverAndCaptureFact, &Fact::rawValueChanged, this, &TransectStyleComplexItem::_handleHoverAndCaptureEnabled);
 
     // The main coordinate is aliased to the entry
@@ -493,6 +495,11 @@ void TransectStyleComplexItem::_updateFlightPathSegmentsDontCallDirectly(void)
         _surveyAreaPolygon.setShowAltColor(false);
     }
 
+    // A late terrain reply to a segment awaiting deletion would change the collision count for the new segments.
+    for (int i = 0; i < _flightPathSegments.count(); i++) {
+        disconnect(_flightPathSegments.get(i), nullptr, this, nullptr);
+    }
+
     _flightPathSegments.beginResetModel();
     _flightPathSegments.clearAndDeleteContents();
 
@@ -557,6 +564,29 @@ void TransectStyleComplexItem::_updateFlightPathSegmentsDontCallDirectly(void)
     }
 
     _masterController->missionController()->recalcTerrainProfile();
+}
+
+// Rebuilding a large survey while dragging home would repeat thousands of terrain queries on each mouse move.
+void TransectStyleComplexItem::_updateFlightPathSegmentAltitudes()
+{
+    if (_cameraCalc.distanceMode() != QGroundControlQmlGlobal::AltitudeFrameRelative) {
+        // The other altitude modes do not depend on home
+        return;
+    }
+
+    const double surveyAlt = amslEntryAlt();
+    if (qIsNaN(surveyAlt)) {
+        // Home has moved and the terrain height of its new place is not known yet
+        return;
+    }
+
+    for (int i = 0; i < _flightPathSegments.count(); i++) {
+        FlightPathSegment* const segment = _flightPathSegments.value<FlightPathSegment*>(i);
+        segment->setCoord1AMSLAlt(surveyAlt);
+        segment->setCoord2AMSLAlt(surveyAlt);
+    }
+
+    emit _missionController->recalcTerrainProfile();
 }
 
 void TransectStyleComplexItem::_queryTransectsPathHeightInfo(void)

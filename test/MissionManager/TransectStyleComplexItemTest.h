@@ -30,6 +30,7 @@ private slots:
     void _terrainRebuildCancelsOldPath();
     void _amslAltitudeIsUnknownWithoutTerrainHeights_data();
     void _amslAltitudeIsUnknownWithoutTerrainHeights();
+    void _movingHomeKeepsTheAltitudesAboveTerrain();
     void _boundingCubeHoldsTransects_data();
     void _boundingCubeHoldsTransects();
 

@@ -95,7 +95,7 @@ std::optional<TerrainHeights> TerrainElevation::heightsIfLoaded(const QList<QGeo
 
 TerrainRequest TerrainElevation::requestHeights(const QList<QGeoCoordinate>& coordinates, const QObject* context, std::function<void(const TerrainHeights& result)> done)
 {
-    return _addRequest(coordinates, TerrainStatus::Ok, context,
+    return _addRequest(_sampleSet(coordinates), TerrainStatus::Ok, context,
                        [done = std::move(done)](TerrainStatus status, const QList<double>& heights) { done(TerrainHeights{.status = status, .heights = heights}); });
 }
 
@@ -121,8 +121,8 @@ TerrainRequest TerrainElevation::requestPathHeights(const QList<QGeoCoordinate>&
         status = TerrainStatus::Unavailable;
     }
 
-    return _addRequest(coordinates, status, context, [done = std::move(done), segments, segmentPoints](TerrainStatus answerStatus, const QList<double>& heights) mutable {
-        TerrainPathHeights result{.status = answerStatus, .segments = {}};
+    return _addRequest(_sampleSet(coordinates), status, context, [done = std::move(done), segments, segmentPoints](TerrainStatus answer, const QList<double>& heights) mutable {
+        TerrainPathHeights result{.status = answer, .segments = {}};
         if (result.ok()) {
             qsizetype first = 0;
             for (qsizetype i = 0; i < segments.count(); i++) {
@@ -135,7 +135,29 @@ TerrainRequest TerrainElevation::requestPathHeights(const QList<QGeoCoordinate>&
     });
 }
 
-TerrainRequest TerrainElevation::_addRequest(const QList<QGeoCoordinate>& coordinates, TerrainStatus status, const QObject* context,
+TerrainRequest TerrainElevation::requestTiles(const QSet<TerrainTile::Key>& keys, const QObject* context, std::function<void(const TerrainTiles& result)> done)
+{
+    // Asked for as the neighboring tiles of a height are: one that cannot be had is done without
+    SampleSet sampleSet;
+    sampleSet.neighborTiles = keys;
+    return _addRequest(std::move(sampleSet), TerrainStatus::Ok, context, [this, keys, done = std::move(done)](TerrainStatus /* status */, const QList<double>& /* heights */) {
+        TerrainTiles result;
+        for (const TerrainTile::Key& key : keys) {
+            const auto it = _tiles.constFind(key);
+            if (it != _tiles.constEnd()) {
+                result.tiles.insert(key, it->tile);
+            } else {
+                _leftOut.insert(key);
+            }
+        }
+        if (result.tiles.count() == keys.count()) {
+            result.status = TerrainStatus::Ok;
+        }
+        done(result);
+    });
+}
+
+TerrainRequest TerrainElevation::_addRequest(std::optional<SampleSet> sampleSet, TerrainStatus status, const QObject* context,
                                              std::function<void(TerrainStatus status, const QList<double>& heights)> done)
 {
     Request request;
@@ -144,7 +166,7 @@ TerrainRequest TerrainElevation::_addRequest(const QList<QGeoCoordinate>& coordi
     request.finished = std::make_shared<bool>(false);
     request.done = std::move(done);
 
-    if (std::optional<SampleSet> sampleSet = _sampleSet(coordinates)) {
+    if (sampleSet) {
         request.sampleSet = std::move(*sampleSet);
     } else if (request.status == TerrainStatus::Ok) {
         request.status = TerrainStatus::OutsideCoverage;
@@ -294,6 +316,9 @@ void TerrainElevation::_tileLoaded(const TerrainTile::Key& key, const TerrainTil
     _tiles.insert(key, DecodedTile{.tile = tile, .lastUsed = ++_useCounter});
     _evictStaleTiles();
     _scheduleAnswers();
+    if (_leftOut.remove(key)) {
+        emit missingTileLoaded();
+    }
 }
 
 void TerrainElevation::_tileFailed(const TerrainTile::Key& key, const QString& reason)

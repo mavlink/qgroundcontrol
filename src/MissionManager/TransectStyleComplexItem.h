@@ -225,6 +225,7 @@ private slots:
     void _reallyQueryTransectsPathHeightInfo(void);
     void _handleHoverAndCaptureEnabled(QVariant enabled);
     void _updateFlightPathSegmentsDontCallDirectly(void);
+    void _updateFlightPathSegmentAltitudes();
     void _segmentTerrainCollisionChanged(bool terrainCollision) final;
     void _distanceModeChanged(int distanceMode);
 

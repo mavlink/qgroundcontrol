@@ -6,6 +6,7 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QtMath>
+#include <QtTest/QSignalSpy>
 
 #include "Fixtures/CannedNetwork.h"
 #include "Geodesy.h"
@@ -163,6 +164,116 @@ void TerrainElevationTest::_testPathNeedsTwoCoordinates()
     QTRY_VERIFY_WITH_TIMEOUT(answer.has_value(), TestTimeout::shortMs());
     QCOMPARE(answer->status, TerrainStatus::Unavailable);
     QVERIFY(answer->segments.isEmpty());
+}
+
+void TerrainElevationTest::_testTiles()
+{
+    TerrainElevation terrain;
+    // A request holds its tiles until it is answered, also when they are more than are kept
+    terrain.setMaxTilesKept(1);
+
+    const std::optional<TerrainSample> hill = TerrainSample::at(hillRegion().center());
+    QVERIFY(hill.has_value());
+    const TerrainTile::Key flat = TerrainSample::at(flatCoordinate())->tile();
+    const TerrainTile::Key sea = TerrainSample::at(QGeoCoordinate(0.005, 0.005))->tile();
+    std::optional<TerrainTiles> answer;
+    const TerrainRequest request = terrain.requestTiles({flat, sea, hill->tile()}, this, [&answer](const TerrainTiles& result) { answer = result; });
+    QVERIFY(!answer.has_value());
+    QTRY_VERIFY_WITH_TIMEOUT(answer.has_value(), TestTimeout::mediumMs());
+    QVERIFY(answer->ok());
+    QCOMPARE(answer->tiles.count(), 3);
+    QCOMPARE(answer->tiles.value(flat).heightAt(128, 128), UnitTestTerrainData::Flat10Region::amslElevation);
+    QCOMPARE(answer->tiles.value(sea).heightAt(128, 128), 0.0);
+    const double peak = hill->height([&answer](const TerrainTile::Key& key) {
+        const auto it = answer->tiles.constFind(key);
+        return (it == answer->tiles.constEnd()) ? nullptr : &it.value();
+    });
+    QVERIFY2(qAbs(peak - UnitTestTerrainData::HillRegion::radiusMts) < 1.0, qPrintable(QString::number(peak)));
+
+    // Nothing asked for is nothing missing
+    answer.reset();
+    const TerrainRequest none = terrain.requestTiles({}, this, [&answer](const TerrainTiles& result) { answer = result; });
+    QTRY_VERIFY_WITH_TIMEOUT(answer.has_value(), TestTimeout::shortMs());
+    QVERIFY(answer->ok());
+    QVERIFY(answer->tiles.isEmpty());
+}
+
+void TerrainElevationTest::_testTileOutOfReachIsLeftOutUntilItLoads()
+{
+    // One tile is at hand, and the download of the other fails. No other test reads that one: it is fetched at the end.
+    const TerrainTile::Key atHand = TerrainSample::at(flatCoordinate())->tile();
+    const TerrainTile::Key outOfReach = TerrainSample::at(QGeoCoordinate(14.321, 45.678))->tile();
+    ScriptedTerrain scripted;
+    scripted.monitor.succeedCheck();
+    scripted.server.holdReplies = true;
+    scripted.terrain.setFailedTileBackoffMs(0);
+    const QSignalSpy missingTileLoaded(&scripted.terrain, &TerrainElevation::missingTileLoaded);
+    QTRY_VERIFY_WITH_TIMEOUT(scripted.terrain.heightsIfLoaded({flatCoordinate()}).has_value(), TestTimeout::mediumMs());
+
+    UnitTestTileGenerator::setForcedMissCount(2);
+    const auto forcedMisses = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+    std::optional<TerrainTiles> answer;
+    const auto requestBoth = [&]() {
+        answer.reset();
+        return scripted.terrain.requestTiles({atHand, outOfReach}, this, [&answer](const TerrainTiles& result) { answer = result; });
+    };
+    TerrainRequest request = requestBoth();
+    QTRY_COMPARE_WITH_TIMEOUT(scripted.server.replies.count(), 1, TestTimeout::mediumMs());
+    QVERIFY(!answer.has_value());
+
+    // The connection is back for the next try, which starts as the request is answered without the tile
+    scripted.server.body = syntheticTile(outOfReach);
+    expectLogMessage("Terrain.TerrainElevation", QtWarningMsg, QRegularExpression(QStringLiteral("canned error")));
+    scripted.server.replies[0]->finishNormally();
+    verifyExpectedLogMessage();
+    QTRY_VERIFY_WITH_TIMEOUT(answer.has_value(), TestTimeout::mediumMs());
+    QCOMPARE(answer->status, TerrainStatus::Unavailable);
+    QCOMPARE(answer->tiles.keys(), QList<TerrainTile::Key>{atHand});
+    QTRY_COMPARE_WITH_TIMEOUT(scripted.server.replies.count(), 2, TestTimeout::mediumMs());
+
+    // Only the tile that was missing is announced, and then it is there
+    QCOMPARE(missingTileLoaded.count(), 0);
+    scripted.server.replies[1]->finishNormally();
+    QCOMPARE(missingTileLoaded.count(), 1);
+    request = requestBoth();
+    QTRY_VERIFY_WITH_TIMEOUT(answer.has_value(), TestTimeout::mediumMs());
+    QVERIFY(answer->ok());
+    QCOMPARE(answer->tiles.count(), 2);
+    QCOMPARE(missingTileLoaded.count(), 1);
+}
+
+void TerrainElevationTest::_testTileLeftOutForTheVersionCheckIsAnnounced()
+{
+    // No connection: the first check of the data version fails, and the next one gets no answer yet
+    ScriptedTerrain scripted;
+    scripted.monitor.fetches = {std::nullopt};
+    const auto tileAt = [this, &scripted](const TerrainTile::Key& key) {
+        std::optional<TerrainTiles> answer;
+        const TerrainRequest request = scripted.terrain.requestTiles({key}, this, [&answer](const TerrainTiles& result) { answer = result; });
+        (void) QTest::qWaitFor([&answer]() { return answer.has_value(); }, TestTimeout::mediumMs());
+        return answer;
+    };
+    const QSignalSpy missingTileLoaded(&scripted.terrain, &TerrainElevation::missingTileLoaded);
+    UnitTestTileGenerator::setForcedMissCount(1);
+    const auto forcedMisses = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+    expectLogMessage("Terrain.TerrainElevation", QtWarningMsg, QRegularExpression(QStringLiteral("version could not be checked")));
+    QVERIFY(tileAt(TerrainSample::at(QGeoCoordinate(15.321, 46.678))->tile()).has_value());
+    verifyExpectedLogMessage();
+
+    // With one check failed nothing waits for the next. No other test reads this tile: it is fetched at the end.
+    const TerrainTile::Key key = TerrainSample::at(QGeoCoordinate(16.321, 47.678))->tile();
+    scripted.server.body = syntheticTile(key);
+    UnitTestTileGenerator::setForcedMissCount(1);
+    const std::optional<TerrainTiles> without = tileAt(key);
+    QVERIFY(without.has_value());
+    QVERIFY(without->tiles.isEmpty());
+
+    // The connection is back
+    scripted.monitor.answerHeldCheck(QByteArray(R"({"version": "1.0.1"})"));
+    QTRY_COMPARE_WITH_TIMEOUT(missingTileLoaded.count(), 1, TestTimeout::mediumMs());
+    const std::optional<TerrainTiles> with = tileAt(key);
+    QVERIFY(with.has_value());
+    QVERIFY(with->ok());
 }
 
 void TerrainElevationTest::_testCancelledAndOrphanedRequestsAreNotAnswered()

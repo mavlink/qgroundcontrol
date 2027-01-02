@@ -97,10 +97,11 @@ GeoMapItem {
                     property real lineWidth: root.lineWidth
                     property real screenFactor: root._screenFactor
                     property color pathColor: root.lineColor
-                    // Required by flightpath.frag; the trail never highlights
+                    // Required by flightpath.frag; the trail never highlights and has no opening
                     property color highlightColor: root.lineColor
                     property color secondHighlightColor: root.lineColor
                     property real highlightPull: 0
+                    property real innerWidth: 0
                     property real pathOpacity: 1.0
                     // Ramps in as the terrain flattens, effectively disabling
                     // depth testing in 2D mode (see flightpath.vert)

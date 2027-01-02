@@ -4,7 +4,7 @@
     "groups": [
         {
             "heading": "General",
-            "keywords": ["mission altitude", "default altitude", "vtol transition", "condition gate", "takeoff", "landing pattern", "waypoint", "terrain clearance"],
+            "keywords": ["mission altitude", "default altitude", "vtol transition", "condition gate", "takeoff", "landing pattern", "waypoint", "terrain clearance", "line of sight", "eye height", "antenna", "trees", "buildings"],
             "controls": [
                 {
                     "setting": "appSettings.defaultMissionItemAltitude"
@@ -23,6 +23,25 @@
                 },
                 {
                     "setting": "planViewSettings.allowMultipleLandingPatterns"
+                },
+                {
+                    "setting": "planViewSettings.sightObserverHeight"
+                },
+                {
+                    "setting": "planViewSettings.sightUseObstacles"
+                },
+                {
+                    "setting": "planViewSettings.sightObstacleFolder",
+                    "control": "browse",
+                    "showWhen": "!ScreenTools.isMobile && QGroundControl.settingsManager.planViewSettings.sightUseObstacles.rawValue",
+                    "properties": {
+                        "selectFolder": true
+                    }
+                },
+                {
+                    "setting": "planViewSettings.sightObstacleFolder",
+                    "control": "textfield",
+                    "showWhen": "ScreenTools.isMobile && QGroundControl.settingsManager.planViewSettings.sightUseObstacles.rawValue"
                 }
             ]
         }

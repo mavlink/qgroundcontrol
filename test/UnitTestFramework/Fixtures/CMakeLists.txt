@@ -16,6 +16,7 @@ target_sources(
         ${CMAKE_CURRENT_SOURCE_DIR}/ProcessFixtures.h
         ${CMAKE_CURRENT_SOURCE_DIR}/RAIIFixtures.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/RAIIFixtures.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/SightObstacleTile.h
         ${CMAKE_CURRENT_SOURCE_DIR}/LocalHttpTestServer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/LocalHttpTestServer.h
         ${CMAKE_CURRENT_SOURCE_DIR}/VehicleTime.h

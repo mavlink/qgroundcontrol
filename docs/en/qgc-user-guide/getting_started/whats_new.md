@@ -98,6 +98,12 @@ The mission statistics now show the estimated time and the distance flown from t
 Mission time estimates now also include the hold time of timed loiters and spline waypoints.
 See [Mission Stats / Terrain Panel](../plan_view/plan_view.md#stats_terrain) for details.
 
+### Line of Sight
+
+Plan View can highlight sections of a mission hidden from the planned home position on the map and in the terrain profile.
+The check uses terrain data and can also include local tree and building heights.
+See [Line of Sight](../plan_view/plan_line_of_sight.md) for details.
+
 ## Minimum Supported Firmware Versions
 
 QGroundControl now supports PX4 1.14 and ArduPilot 4.5 (ArduCopter, ArduPlane, ArduRover and ArduSub), and newer versions of each.

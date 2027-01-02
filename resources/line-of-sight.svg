@@ -1,0 +1,8 @@
+<svg width="256" height="256" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg" fill="currentColor" aria-label="Line of sight icon">
+  <!-- Eye -->
+  <path fill-rule="evenodd" d="M128 8C70 8 26 42 4 86c22 44 66 78 124 78s102-34 124-78C230 42 186 8 128 8zm0 30a48 48 0 1 1 0 96 48 48 0 0 1 0-96z"/>
+  <circle cx="128" cy="86" r="24"/>
+
+  <!-- Hills -->
+  <path d="M4 252l76-60 40 28 60-44 72 76z"/>
+</svg>
