@@ -3,6 +3,8 @@
 #include <QtCore/QCoreApplication>
 #include <QtTest/QSignalSpy>
 
+#include "FlightPathSegment.h"
+#include "MissionController.h"
 #include "PlanMasterController.h"
 #include "QGroundControlQmlGlobal.h"
 #include "QmlObjectListModel.h"
@@ -273,6 +275,21 @@ void TransectStyleComplexItemTest::_amslAltitudeIsUnknownWithoutTerrainHeights()
         QVERIFY2(qIsNaN(_transectStyleItem->amslEntryAlt()), qPrintable(QStringLiteral("entry at %1").arg(_transectStyleItem->amslEntryAlt())));
         QVERIFY2(qIsNaN(_transectStyleItem->amslExitAlt()), qPrintable(QStringLiteral("exit at %1").arg(_transectStyleItem->amslExitAlt())));
     }
+}
+
+void TransectStyleComplexItemTest::_movingHomeKeepsTheAltitudesAboveTerrain()
+{
+    const QmlObjectListModel* const segments = _transectStyleItem->flightPathSegments();
+    const auto climb = [segments] {
+        const FlightPathSegment* const segment = segments->isEmpty() ? nullptr : segments->value<FlightPathSegment*>(0);
+        return segment ? (segment->coord2AMSLAlt() - segment->coord1AMSLAlt()) : 0.0;
+    };
+
+    // The transect ends 100 m further east, where the ground is about 15 m higher
+    _transectStyleItem->cameraCalc()->setDistanceMode(QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain);
+    QTRY_VERIFY_WITH_TIMEOUT(climb() > 5.0, TestTimeout::mediumMs());
+    missionController()->setHomePosition(UnitTestTerrainData::flat10Region.center());
+    QVERIFY(climb() > 5.0);
 }
 
 void TransectStyleComplexItemTest::_boundingCubeHoldsTransects_data()
