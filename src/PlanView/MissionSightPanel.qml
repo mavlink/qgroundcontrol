@@ -2,15 +2,20 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtPositioning
 
 import QGroundControl
 import QGroundControl.Controls
 
-/// How much of the mission the terrain hides from somebody at the planned home position
+/// What the terrain hides from Home or a temporary observer pin
 Rectangle {
     id: root
 
     required property MissionSight missionSight
+    property bool observerShown: false
+
+    readonly property bool _moved: missionSight.observer.isValid
+    readonly property bool _homeBlocked: _moved && missionSight.homeVisibility === MissionSight.Blocked
 
     readonly property bool _ready: missionSight.status === MissionSight.Ready
     readonly property bool _somethingHidden: missionSight.hiddenFraction > 0
@@ -34,13 +39,25 @@ Rectangle {
             if (missionSight.useObstacles) {
                 return qsTr("No obstruction found on the checked parts of the route.")
             }
-            return _uncheckedFirst ? qsTr("Terrain hides nothing of the rest") : qsTr("Only the terrain was checked. It hides nothing from Home.")
+            if (_uncheckedFirst) {
+                return qsTr("Terrain hides nothing of the rest")
+            }
+            return _moved ? qsTr("Only the terrain was checked. It hides nothing from the observer.")
+                          : qsTr("Only the terrain was checked. It hides nothing from Home.")
         }
         const distance = Math.max(1, Math.floor(_unitsConversion.metersToAppSettingsHorizontalDistanceUnits(missionSight.hiddenDistance)))
         const length = distance + " " + _unitsConversion.appSettingsHorizontalDistanceUnitsString
         const percent = Math.floor(missionSight.hiddenFraction * 100)
         if (missionSight.useObstacles) {
-            return percent < 1 ? qsTr("Estimated hidden distance: %1").arg(length) : qsTr("Estimated hidden from Home: %1% (%2)").arg(percent).arg(length)
+            if (percent < 1) {
+                return qsTr("Estimated hidden distance: %1").arg(length)
+            }
+            return _moved ? qsTr("Estimated hidden from observer: %1% (%2)").arg(percent).arg(length)
+                          : qsTr("Estimated hidden from Home: %1% (%2)").arg(percent).arg(length)
+        }
+        if (_moved) {
+            return percent < 1 ? qsTr("Hidden from observer: at least %1").arg(length)
+                               : qsTr("Hidden from observer: at least %1% (%2)").arg(percent).arg(length)
         }
         if (percent < 1) {
             return qsTr("Hidden from Home: at least %1").arg(length)
@@ -98,6 +115,16 @@ Rectangle {
             width: flickable.width - (root._spacing / 2)    // Without the scroll indicator
             spacing: root._spacing / 2
 
+            QGCButton {
+                objectName: "planView_sightObserverButton"
+                text: root.observerShown ? qsTr("Back to Home") : qsTr("Stand somewhere else")
+                visible: root.observerShown || root.missionSight.observerPosition.isValid
+                onClicked: {
+                    root.observerShown = !root.observerShown
+                    root.missionSight.observer = QtPositioning.coordinate()
+                }
+            }
+
             FlowLabel {
                 objectName: "planView_sightMessageLabel"
                 text: root._messageText()
@@ -114,7 +141,7 @@ Rectangle {
             RowLayout {
                 width: Math.min(implicitWidth + (root._spacing * 1.5), parent.width)
                 spacing: root._spacing
-                visible: root._ready
+                visible: root._ready && (root._somethingHidden || !root._homeBlocked)
 
                 Rectangle {
                     implicitWidth: ScreenTools.defaultFontPixelWidth * 3
@@ -144,12 +171,20 @@ Rectangle {
                 visible: root._ready && root._uncheckedPercent > 0 && !root._uncheckedFirst
             }
 
+            FlowLabel {
+                objectName: "planView_sightHomeLabel"
+                text: root._homeBlocked ? qsTr("Home is not in sight") : qsTr("View to Home unknown")
+                color: qgcPal.warningText
+                visible: root._ready && root._moved && root.missionSight.homeVisibility !== MissionSight.InSight
+            }
+
             // As easy to read as the result, which is worth little without it
             FlowLabel {
                 objectName: "planView_sightNoteLabel"
                 text: root.missionSight.useObstacles
                     ? qsTr("Includes mapped trees and buildings. Heights are estimates. Check the view on site.")
-                    : qsTr("Trees and buildings near you can hide much more, so look around on site.")
+                    : root._moved ? qsTr("In woods the model may put the observer above the trees. Check the view on site.")
+                                  : qsTr("Trees and buildings near you can hide much more, so look around on site.")
                 visible: root._ready
             }
 

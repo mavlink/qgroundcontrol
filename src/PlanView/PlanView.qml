@@ -1,3 +1,4 @@
+import QtPositioning
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -221,11 +222,31 @@ Item {
     Connections {
         target: _missionController
 
+        function onVisualItemsReset() {
+            sightPanel.observerShown = false
+        }
+
         function onNewItemsFromVehicle() {
             if (_visualItems && _visualItems.count !== 1) {
                 _planMasterController.fitViewportToItems()
             }
             _missionController.setCurrentPlanViewSeqNum(0, true)
+        }
+    }
+
+    function _bringObserverIntoView() {
+        if (!sight.enabled || !sightPanel.observerShown || !sight.observerPosition.isValid) {
+            return
+        }
+        const pin = sight.observerPosition
+        const ground = QtPositioning.coordinate(pin.latitude, pin.longitude, editorMap.surfaceModel.terrainHeightAt(pin))
+        const position = editorMap.fromCoordinate(ground, false /* clipToViewPort */)
+        const view = _centerViewport
+        const margin = ScreenTools.defaultFontPixelHeight
+        if (!isFinite(position.x) || !isFinite(position.y) || position.x < view.left + margin || position.x > view.right - margin
+                || position.y < view.top || position.y > view.bottom - 2 * margin) {
+            const middle = Qt.point(view.x + view.width / 2, view.y + view.height / 2)
+            editorMap.center = editorMap._centerForCoordinateAt(ground, middle)
         }
     }
 
@@ -321,6 +342,9 @@ Item {
             if (_editingLayer === _layerRally) {
                 return qsTr("Click in map to add rally points")
             }
+            if (_editingLayer === _layerMission && sight.enabled && sightPanel.observerShown && !sight.observer.isValid) {
+                return qsTr("Drag the pin to where you will stand")
+            }
             return ""
         }
     }
@@ -346,6 +370,7 @@ Item {
             fenceOpacity: _root._editingLayer == _root._layerFence ? 1 : _root._nonInteractiveOpacity
             fenceInteractive: _root._editingLayer == _root._layerFence
             missionSight: sight
+            missionObserverVisible: sightPanel.observerShown
             showControls: true
             showScale: true
             controlsLeftMargin: _root._leftToolWidth + _root._toolsMargin
@@ -635,6 +660,11 @@ Item {
                     Layout.maximumHeight: mainPlanViewArea.height * 0.5     // Scrolls beyond this
                     missionSight: sight
                     visible: sight.enabled
+                    onObserverShownChanged: {
+                        if (observerShown) {
+                            Qt.callLater(_root._bringObserverIntoView)
+                        }
+                    }
                 }
 
                 TerrainStatus {

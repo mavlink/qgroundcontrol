@@ -70,6 +70,8 @@ const char* kHomeMarker = "planView_homeMarker";
 const char* kCircleRadiusHandle = "geoMapCircleRadiusHandle";
 const char* kCircleRotationIndicator = "geoMapCircleRotationIndicator";
 const char* kSightButton = "planView_sightButton";
+const char* kSightObserverButton = "planView_sightObserverButton";
+const char* kSightObserverPin = "planView_sightObserverPin";
 const char* kSightPanel = "planView_sightPanel";
 const char* kSightHiddenLabel = "planView_sightHiddenLabel";
 const char* kSightHiddenRibbon = "planView_sightHiddenRibbon";
@@ -1547,6 +1549,63 @@ void PlanGeoMapUITest::_testLineOfSightShowsWhatTheTerrainHides()
     QVERIFY2(clickButton(QLatin1String(kSightButton)), "Failed to switch the line of sight off");
     QVERIFY(verifyVisibility(QLatin1String(kSightPanel), false, QStringLiteral("switched off")));
     QVERIFY(verifyProfile(profile, false));
+}
+
+void PlanGeoMapUITest::_testObserverPinMovesIndependentlyOfHome()
+{
+    MissionSight* sight = nullptr;
+    QVERIFY_NO_FAILURE(_openMissionTabAtHill(sight));
+    MissionController* const controller = planView().missionController();
+    QVERIFY(insertMissionBehindHill(controller));
+    QVERIFY(clickButton(QLatin1String(kSightButton)));
+    QVERIFY(waitForHiddenLeg(sight));
+    const QGeoCoordinate home = controller->plannedHomePosition();
+    QVERIFY(clickButton(QLatin1String(kSightObserverButton)));
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QQuickItem* const pin = findVisibleItem(_rootItem, QLatin1String(kSightObserverPin));
+    QVERIFY(map && pin && waitForItemReady(pin, QLatin1String(kSightObserverPin)));
+
+    // The eye hangs below the same point as Home. Drag it to the west of the hill.
+    const QGeoCoordinate west = nearHill(-1500, 0);
+    const QPoint press = pin->mapToScene(QPointF(pin->width() / 2, pin->height() * kHomeMarkerHeadFractionY)).toPoint();
+    dragMouse(press, press + (mapScreenPoint(map, west) - mapScreenPoint(map, home)).toPoint());
+    QTRY_VERIFY_WITH_TIMEOUT(sight->observer().isValid() && !sight->busy() && (sight->hiddenFraction() == 0.), TestTimeout::mediumMs());
+    QCOMPARE_LT(sight->observer().distanceTo(west), 50.);
+    QCOMPARE(controller->plannedHomePosition(), home);
+    QVERIFY(verifyText(QLatin1String(kSightHiddenLabel), QStringLiteral("Only the terrain was checked. It hides nothing from the observer."), QStringLiteral("from the west")));
+
+    sight->setObserver(nearHill(0, 2000));
+    QVERIFY(verifyText(QStringLiteral("planView_sightHomeLabel"), QStringLiteral("Home is not in sight"), QStringLiteral("across the hill")));
+    QVERIFY(clickButton(QLatin1String(kSightButton)));
+    QVERIFY(verifyVisibility(QLatin1String(kSightObserverPin), false, QStringLiteral("check off")));
+    QVERIFY(clickButton(QLatin1String(kSightButton)));
+    QVERIFY(verifyVisibility(QLatin1String(kSightObserverPin), true, QStringLiteral("same plan")));
+
+    // An unavailable result must not disable the way back.
+    sight->setObserver(nearHill(0, 2000000));
+    QTRY_COMPARE_WITH_TIMEOUT(sight->status(), MissionSight::Status::TooLarge, TestTimeout::mediumMs());
+    QVERIFY(clickButton(QLatin1String(kSightObserverButton)));
+    QVERIFY(waitForHiddenLeg(sight));
+    QVERIFY(!sight->observer().isValid());
+    QVERIFY(verifyVisibility(QLatin1String(kSightObserverPin), false, QStringLiteral("back at Home")));
+}
+
+void PlanGeoMapUITest::_testObserverPinComesIntoView()
+{
+    MissionSight* sight = nullptr;
+    QVERIFY_NO_FAILURE(_openMissionTabAtHill(sight));
+    QVERIFY(insertMissionBehindHill(planView().missionController()));
+    QVERIFY(clickButton(QLatin1String(kSightButton)));
+    QVERIFY(waitForHiddenLeg(sight));
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    QVERIFY(map->setProperty("center", QVariant::fromValue(nearHill(20000, 0))));
+    QVERIFY(clickButton(QLatin1String(kSightObserverButton)));
+    const auto inView = [this, map] {
+        const QQuickItem* const pin = findVisibleItem(_rootItem, QLatin1String(kSightObserverPin));
+        return pin && map->property("centerViewport").toRectF().contains(pin->mapRectToItem(map, pin->boundingRect()));
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(inView(), TestTimeout::mediumMs());
 }
 
 void PlanGeoMapUITest::_testLineOfSightPutsTheUncheckedPartFirst_data()

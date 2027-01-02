@@ -248,6 +248,7 @@ Keep these limits in mind when you judge the clearance:
 
 Select **Line of sight** (the eye button) to highlight the parts of the mission hidden from the planned home position.
 The map and the **Profile** view show those sections in magenta.
+To check from another position without moving Home, [move the observer pin](plan_line_of_sight.md#observer).
 See [Line of Sight](plan_line_of_sight.md) for details, including how to use local tree and building heights.
 
 ## Troubleshooting

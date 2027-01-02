@@ -7,6 +7,7 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QJsonDocument>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QThreadPool>
 #include <QtGui/QImage>
@@ -238,6 +239,163 @@ void MissionSightTest::_testNothingHappensWhileOff()
     QCOMPARE(_sight->status(), MissionSight::Status::Off);
     QVERIFY(qIsNaN(_sight->hiddenFraction()));
     QVERIFY(_sight->hiddenPath().isEmpty());
+}
+
+void MissionSightTest::_testObserverLeavesPlanAlone()
+{
+    QVERIFY_NO_FAILURE(_startPlan());
+    QVERIFY_NO_FAILURE(_addLegBehindTheHill(100));
+    _sight->setEnabled(true);
+    QTRY_VERIFY_WITH_TIMEOUT(!_sight->busy() && (_sight->hiddenFraction() > 0), TestTimeout::mediumMs());
+    const QGeoCoordinate home = _missionController->plannedHomePosition();
+    const QJsonDocument plan = _masterController->saveToJson();
+    const double hidden = _sight->hiddenDistance();
+    QCOMPARE(_sight->observerPosition(), home);
+
+    // From across the ridge the whole route is visible but the launch point is hidden.
+    _sight->setObserver(fromHill(kSightDistance + 500, 0));
+    QTRY_COMPARE_WITH_TIMEOUT(_sight->homeVisibility(), MissionSight::HomeVisibility::Blocked, TestTimeout::mediumMs());
+    QCOMPARE(_sight->hiddenFraction(), 0.);
+    QCOMPARE(_sight->uncheckedFraction(), 0.);
+    QCOMPARE(_missionController->plannedHomePosition(), home);
+    QCOMPARE(_masterController->saveToJson(), plan);
+
+    // Turning the display off keeps the pin. Returning to Home restores the check on the unchanged plan.
+    const QGeoCoordinate pin = _sight->observerPosition();
+    _sight->setEnabled(false);
+    QCOMPARE(_sight->observerPosition(), pin);
+    _sight->setEnabled(true);
+    QTRY_COMPARE_WITH_TIMEOUT(_sight->homeVisibility(), MissionSight::HomeVisibility::Blocked, TestTimeout::mediumMs());
+    _sight->setObserver({});
+    QTRY_COMPARE_WITH_TIMEOUT(_sight->hiddenDistance(), hidden, TestTimeout::mediumMs());
+
+    _sight->setObserver(pin);
+    _missionController->setHomePosition(fromHill(-kSightDistance, 500));
+    QCOMPARE(_sight->observerPosition(), pin);
+    _masterController->removeAll();
+    QVERIFY(!_sight->observer().isValid());
+    QVERIFY(_sight->hiddenPath().isEmpty());
+}
+
+void MissionSightTest::_testObserverKeepsLatestPosition()
+{
+    QVERIFY_NO_FAILURE(_startPlan());
+    QVERIFY_NO_FAILURE(_addLegBehindTheHill(100));
+    _sight->setEnabled(true);
+    QTRY_VERIFY_WITH_TIMEOUT(!_sight->busy() && (_sight->hiddenFraction() > 0), TestTimeout::mediumMs());
+    TestFixtures::ThreadPoolBlocker blocker;
+    QVERIFY(blocker.isBlocking());
+    _sight->setObserver(fromHill(-kSightDistance, 10));
+    QTRY_VERIFY_WITH_TIMEOUT(!_sight->findChildren<BackgroundJob*>().isEmpty(), TestTimeout::mediumMs());
+
+    // A blocked result from the wrong side of the hill must never appear at the new pin.
+    _sight->setObserver(fromHill(kSightDistance + 500, 0));
+    QSignalSpy results(_sight.get(), &MissionSight::resultChanged);
+    blocker.release();
+    QTRY_VERIFY_WITH_TIMEOUT(!_sight->busy() && (_sight->status() == MissionSight::Status::Ready), TestTimeout::mediumMs());
+    QCOMPARE(results.count(), 1);
+    QCOMPARE(_sight->hiddenDistance(), 0.);
+    QCOMPARE(_sight->homeVisibility(), MissionSight::HomeVisibility::Blocked);
+}
+
+void MissionSightTest::_testStationaryObserverRejectsOldHome_data()
+{
+    QTest::addColumn<bool>("moveHome");
+    QTest::newRow("home moved") << true;
+    QTest::newRow("mast height changed") << false;
+}
+
+void MissionSightTest::_testStationaryObserverRejectsOldHome()
+{
+    QFETCH(bool, moveHome);
+    QVERIFY_NO_FAILURE(_startPlan());
+    QVERIFY_NO_FAILURE(_addLegBehindTheHill(100));
+    _sight->setObserver(fromHill(kSightDistance + 500, 0));
+    _sight->setEnabled(true);
+    QTRY_COMPARE_WITH_TIMEOUT(_sight->homeVisibility(), MissionSight::HomeVisibility::Blocked, TestTimeout::mediumMs());
+
+    TestFixtures::ThreadPoolBlocker blocker;
+    QVERIFY(blocker.isBlocking());
+    _sight->setObserverHeight(4);
+    QTRY_VERIFY_WITH_TIMEOUT(!_sight->findChildren<BackgroundJob*>().isEmpty(), TestTimeout::mediumMs());
+    if (moveHome) {
+        _missionController->setHomePosition(fromHill(kSightDistance + 100, 0));
+    } else {
+        _sight->setObserverHeight(2000);
+    }
+
+    bool stale = false;
+    QObject receiver;
+    connect(_sight.get(), &MissionSight::resultChanged, &receiver, [this, &stale]() { stale |= _sight->homeVisibility() == MissionSight::HomeVisibility::Blocked; });
+    blocker.release();
+    QTRY_COMPARE_WITH_TIMEOUT(_sight->homeVisibility(), MissionSight::HomeVisibility::InSight, TestTimeout::mediumMs());
+    QVERIFY(!stale);
+}
+
+void MissionSightTest::_testHomeCoverage_data()
+{
+    QTest::addColumn<QColor>("strip");
+    QTest::addColumn<int>("visibility");
+    QTest::addColumn<double>("eyeHeight");
+    using Visibility = MissionSight::HomeVisibility;
+    QTest::newRow("covered open ground") << QColor(0, 0, 0, 255) << static_cast<int>(Visibility::InSight) << 2.;
+    QTest::newRow("trees") << QColor(20, 0, 2, 255) << static_cast<int>(Visibility::Blocked) << 2.;
+    QTest::newRow("building") << QColor(0, 20, 0, 255) << static_cast<int>(Visibility::Blocked) << 2.;
+    // A 35 m roof midway blocks the view from a 50 m mast to the ground but not to a second 50 m mast.
+    QTest::newRow("high antenna, ground at Home") << QColor(0, 35, 0, 255) << static_cast<int>(Visibility::Blocked) << 50.;
+    QTest::newRow("missing coverage") << QColor(0, 0, 0, 0) << static_cast<int>(Visibility::Unknown) << 2.;
+}
+
+void MissionSightTest::_testHomeCoverage()
+{
+    QFETCH(QColor, strip);
+    QFETCH(int, visibility);
+    QFETCH(double, eyeHeight);
+    QVERIFY_NO_FAILURE(_startPlan());
+
+    // Home, the observer and a 300 m leg on the same tile. Only the line to Home crosses the strip.
+    QGeoCoordinate home = TerrainTest::flat10Region().center();
+    home.setAltitude(kSightGround);
+    _missionController->setHomePosition(home);
+    const auto east = [&home](double distance) { return home.atDistanceAndAzimuth(distance, 90); };
+    QVERIFY(_addWaypoint(east(800), 40, AltitudeFrame::AltitudeFrameAbsolute));
+    QVERIFY(_addWaypoint(east(1100), 40, AltitudeFrame::AltitudeFrameAbsolute));
+    QTemporaryDir data;
+    QVERIFY(data.isValid());
+    const auto tile = TerrainSample::at(home);
+    const auto crossing = TerrainSight::pixelFor(east(300));
+    QVERIFY(tile && crossing);
+    QImage layer(TerrainTile::kSizePixels, TerrainTile::kSizePixels, QImage::Format_RGBA8888);
+    layer.fill(Qt::black);
+    const int column = qFloor(crossing->x()) % layer.width();
+    for (int y = 0; y < layer.height(); ++y) {
+        layer.setPixelColor(column, y, strip);
+    }
+    QVERIFY(TestFixtures::writeSightObstacleTile(QDir(data.path()), tile->tile(), layer));
+    _sight->setObstacleFolder(data.path());
+    _sight->setUseObstacles(true);
+    _sight->setObserverHeight(eyeHeight);
+    _sight->setObserver(east(600));
+    _sight->setEnabled(true);
+
+    QTRY_VERIFY_WITH_TIMEOUT(!_sight->busy() && (_sight->status() == MissionSight::Status::Ready), TestTimeout::mediumMs());
+    QCOMPARE(static_cast<int>(_sight->homeVisibility()), visibility);
+    QCOMPARE(_sight->hiddenFraction(), 0.);
+    QCOMPARE(_sight->uncheckedFraction(), 0.);
+    QCOMPARE(_sight->climbNeeded(), 0.);
+}
+
+void MissionSightTest::_testObserverAcrossTheAntimeridian()
+{
+    QVERIFY_NO_FAILURE(_startPlan());
+    const QGeoCoordinate home(10, 179.995, 0);
+    _missionController->setHomePosition(home);
+    QVERIFY(_addWaypoint(home, 100));
+    QVERIFY(_addWaypoint(QGeoCoordinate(10.01, 179.995), 100));
+    _sight->setObserver(QGeoCoordinate(10, -179.995));
+    _sight->setEnabled(true);
+    QTRY_COMPARE_WITH_TIMEOUT(_sight->homeVisibility(), MissionSight::HomeVisibility::InSight, TestTimeout::mediumMs());
+    QCOMPARE(_sight->status(), MissionSight::Status::Ready);
 }
 
 void MissionSightTest::_testOfflineObstaclesAffectOnlySight_data()

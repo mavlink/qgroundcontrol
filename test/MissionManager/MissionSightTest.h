@@ -23,6 +23,13 @@ private slots:
     void cleanup() override;
 
     void _testNothingHappensWhileOff();
+    void _testObserverLeavesPlanAlone();
+    void _testObserverKeepsLatestPosition();
+    void _testStationaryObserverRejectsOldHome_data();
+    void _testStationaryObserverRejectsOldHome();
+    void _testHomeCoverage_data();
+    void _testHomeCoverage();
+    void _testObserverAcrossTheAntimeridian();
     void _testOfflineObstaclesAffectOnlySight_data();
     void _testOfflineObstaclesAffectOnlySight();
     void _testMissingObstacleLayerClearsResult();

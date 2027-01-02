@@ -17,12 +17,13 @@ import QGroundControl.GeoMap
 import "GeoMapAltitude.js" as GeoMapAltitude
 
 /// Google Maps-style teardrop marker anchored at its tip. Shows an inner dot
-/// by default, or a short label when one is set.
+/// by default, or a short label or icon when one is set.
 GeoMapItem {
     id: root
 
     property color color: qgcPal.mapIndicator
     property alias label: labelText.text
+    property alias iconSource: icon.source
     property bool pickable: false   ///< The marker takes clicks and drags; false lets them through to the map
     property bool draggable: false  ///< The marker can be dragged; the map is not panned meanwhile
     property bool belowAnchor: false
@@ -86,7 +87,7 @@ GeoMapItem {
         height: width
         radius: width / 2
         color: Qt.darker(root.color, 1.5)
-        visible: labelText.text === ""
+        visible: labelText.text === "" && icon.source.toString() === ""
     }
 
     QGCLabel {
@@ -98,6 +99,16 @@ GeoMapItem {
         y: root._headY - height / 2
         color: "white"
         font.bold: true
+    }
+
+    QGCColoredImage {
+        id: icon
+
+        rotation: root.belowAnchor ? 180 : 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root._headY - height / 2
+        width: root._headRadius * 1.4
+        height: width
     }
 
     GeoMapMarkerMouseArea {

@@ -31,6 +31,8 @@ GeoMapView {
     property bool fenceInteractive: false                      ///< The selected fence can be edited on the map
     property MissionSight missionSight: null                   ///< What the terrain hides of the mission, null: not shown
 
+    property bool missionObserverVisible: false
+
     /// Place on the mission which the terrain panel's cursor is at, invalid without one
     property var terrainCursorCoordinate: QtPositioning.coordinate()
 
@@ -145,6 +147,26 @@ GeoMapView {
     // The plan is edited away from the vehicle: only the one-time centering applies
     followOffscreenVehicle: false
     showGCSLocation: false
+
+    // Hang the eye below its anchor so it can be dragged separately from Home at the same coordinate.
+    Loader {
+        active: root.missionObserverVisible && !!root.missionSight && root.missionSight.enabled
+
+        sourceComponent: GeoMapPin {
+            objectName: "planView_sightObserverPin"
+            scene: root.scene
+            surfaceModel: root.surfaceModel
+            coordinate: root.missionSight.observerPosition
+            visible: coordinate.isValid
+            color: QGroundControl.globalPalette.mapMissionHidden
+            iconSource: "/res/line-of-sight.svg"
+            belowAnchor: true
+            opacity: root.missionOpacity
+            pickable: root._missionPickable
+            draggable: true
+            onDragged: (coordinate) => root.missionSight.observer = coordinate
+        }
+    }
 
     GeoMapPin {
         objectName: "planView_homeMarker"

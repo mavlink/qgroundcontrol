@@ -192,20 +192,31 @@ void MissionSight::setMissionController(MissionController* missionController)
         (void) connect(_missionController, &MissionController::visualItemsReset, this, [this]() {
             // TerrainProfile rebuilds its legs on a timer. Drop the old plan immediately and wait for the new legs.
             _waitingForProfile = _missionController->terrainProfile() != nullptr;
+            setObserver({});
             _startOver();
         });
         (void) connect(_missionController, &MissionController::terrainProfileChanged, this, &MissionSight::_connectProfile);
-        (void) connect(_missionController, &MissionController::plannedHomePositionChanged, this, &MissionSight::_missionChanged);
+        (void) connect(_missionController, &MissionController::plannedHomePositionChanged, this, [this]() {
+            if (_observer.isValid()) {
+                _observerMoved();
+            } else {
+                emit observerPositionChanged();
+            }
+            _missionChanged();
+        });
         _connectProfile();
         // The only one that comes when the target or the repeats of a jump are edited
         (void) connect(_missionController, &MissionController::dirtyChanged, this, &MissionSight::_missionChanged);
         (void) connect(_missionController, &QObject::destroyed, this, [this]() {
             _waitingForProfile = false;
+            setObserver({});
             emit missionControllerChanged();
             _startOver();
         });
     }
+    setObserver({});
     emit missionControllerChanged();
+    emit observerPositionChanged();
     _startOver();
 }
 
@@ -224,6 +235,32 @@ void MissionSight::setEnabled(bool enabled)
     _startOver();
 }
 
+QGeoCoordinate MissionSight::observerPosition() const
+{
+    return (_observer.isValid() || !_missionController) ? _observer : _missionController->plannedHomePosition();
+}
+
+void MissionSight::setObserver(const QGeoCoordinate& observer)
+{
+    // A ground pick can carry an altitude. Both ends of the sight line use the same elevation model.
+    const QGeoCoordinate position(observer.latitude(), observer.longitude());
+    if (_observer == position) {
+        return;
+    }
+    _observer = position;
+    _observerMoved();
+    emit observerChanged();
+    emit observerPositionChanged();
+}
+
+void MissionSight::_observerMoved()
+{
+    ++_observerRevision;
+    _checkRequest.cancel();
+    _setCheck(Check());
+    _checkAgain();
+}
+
 void MissionSight::setObserverHeight(double observerHeight)
 {
     if (_observerHeight == observerHeight) {
@@ -231,7 +268,11 @@ void MissionSight::setObserverHeight(double observerHeight)
     }
     _observerHeight = observerHeight;
     emit observerHeightChanged();
-    _checkAgain();
+    if (_observer.isValid()) {
+        _observerMoved();
+    } else {
+        _checkAgain();
+    }
 }
 
 void MissionSight::setUseObstacles(bool enabled)
@@ -339,12 +380,22 @@ void MissionSight::_startCheck()
     _checkStale = false;
     _checkRequest.cancel();
 
-    const TerrainSight::Observer observer{.coordinate = _flightPath.home, .height = _observerHeight};
+    const TerrainSight::Observer observer{.coordinate = observerPosition(), .height = _observerHeight};
     if ((_flightPath.points.isEmpty() && (_flightPath.length <= 0)) || !observer.coordinate.isValid()) {
         _setCheck(Check{.status = Status::NoMission});
         return;
     }
-    const std::optional<TerrainSight::TileSelection> tiles = TerrainSight::tilesForSightFloors(observer, _flightPath.points);
+    // The extra ray to Home never contributes to the length, profile or climb of the mission.
+    QList<QGeoCoordinate> targets = _flightPath.points;
+    if (_observer.isValid() && _flightPath.home.isValid()) {
+        targets.append(_flightPath.home);
+    }
+    auto tiles = TerrainSight::tilesForSightFloors(observer, targets);
+    if (tiles && (tiles->keys.count() > TerrainSight::kMaxTiles) && (targets.size() > _flightPath.points.size())) {
+        // A distant Home should not prevent a check of a route close to the observer.
+        targets = _flightPath.points;
+        tiles = TerrainSight::tilesForSightFloors(observer, targets);
+    }
     if (!tiles) {
         _setCheck(Check{.status = Status::NoTerrain});
         return;
@@ -359,25 +410,39 @@ void MissionSight::_startCheck()
         return;
     }
 
-    const auto tilesLoaded = [this, observer, path = _flightPath, tileRect = tiles->tileRect, tileCount = tiles->keys.count()](const TerrainTiles& result) {
+    const auto tilesLoaded = [this, observer, targets, path = _flightPath, tileRect = tiles->tileRect, tileCount = tiles->keys.count()](const TerrainTiles& result) {
         qCDebug(MissionSightLog) << "points:" << path.points.count() << "length without points:" << path.unknownLength << "tiles asked for:" << tileCount
                                  << "tiles there:" << result.tiles.count();
         _checkJob = BackgroundJob::start(
             this, QThreadPool::globalInstance(),
-            [observer, path, tileRect, tiles = result.tiles, folder = _useObstacles ? _obstacleFolder : QString()](BackgroundJob::Control& control) {
+            [observer, targets, path, tileRect, tiles = result.tiles, folder = _useObstacles ? _obstacleFolder : QString()](BackgroundJob::Control& control) {
                 const auto cancelled = [&control]() { return control.isCancelled(); };
                 TerrainSight::TerrainBlock block(tileRect, tiles);
                 if (!folder.isEmpty()) {
                     block.loadObstacles(folder, cancelled);
                 }
-                const QList<double> floors = TerrainSight::sightFloors(block, observer, path.points, cancelled);
+                const QList<double> floors = TerrainSight::sightFloors(block, observer, targets, cancelled);
                 if (control.isCancelled()) {
                     return Check();
                 }
-                return _checkPath(path, block, floors);
+                Check check = _checkPath(path, block, floors);
+                if (floors.size() > path.points.size()) {
+                    const auto home = TerrainSight::pixelFor(path.home, block.middleX());
+                    const double ground = home ? block.sightHeight(*home, TerrainSight::TerrainBlock::Surface::ObserverGround) : qQNaN();
+                    if (std::isfinite(ground) && std::isfinite(floors.last())) {
+                        const double depth = floors.last() - ground;
+                        check.homeVisibility = depth > kMinHiddenDepthMeters ? HomeVisibility::Blocked : HomeVisibility::InSight;
+                    }
+                }
+                return check;
             },
-            [this](const Check& check) {
+            [this, revision = _observerRevision](const Check& check) {
                 _checkJob = nullptr;
+                if (revision != _observerRevision) {
+                    // The pin, its height or the launch position changed while the worker ran.
+                    _scheduleUpdate();
+                    return;
+                }
                 // If the path changed during this check, _update gives the result at most one second on screen.
                 _oldResultTimer.stop();
                 _setCheck(check);

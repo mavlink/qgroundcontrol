@@ -43,6 +43,8 @@ private slots:
     void _testGeoMapCameraModeAndTiltRestoredAtStartup();
     void _testGeoMapCameraModeAndTiltSavedOnceSettled();
     void _testLineOfSightShowsWhatTheTerrainHides();
+    void _testObserverPinMovesIndependentlyOfHome();
+    void _testObserverPinComesIntoView();
     void _testLineOfSightPutsTheUncheckedPartFirst_data();
     void _testLineOfSightPutsTheUncheckedPartFirst();
     void _testLineOfSightButtonStaysUnderTheFinger();

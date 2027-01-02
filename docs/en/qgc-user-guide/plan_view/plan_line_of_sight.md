@@ -10,7 +10,7 @@ In [Plan View](plan_view.md), use **Line of sight** to see which parts of the pl
 ::: warning
 An unmarked section of the route may still be out of sight.
 The check uses terrain data by default and can miss nearby trees, buildings and other obstructions.
-Check the view from the launch site before flying.
+Check the view from the launch site and each observer position before flying.
 The result does not establish visual line of sight (VLOS) or radio coverage.
 :::
 
@@ -33,8 +33,35 @@ The button is hidden for rovers, boats and submarines.
 
 ::: tip
 To use the check offline, download an [offline tile set](../settings_view/maps.md#offline-terrain-elevation) with **Fetch elevation data** enabled.
-Include the area between home and the route.
+Include the area between the observer, Home and the route.
 :::
+
+## Check from Another Position {#observer}
+
+Use the observer pin to compare viewpoints without moving the launch point or changing the mission.
+
+1. Turn on **Line of sight** and select **Stand somewhere else**.
+   A magenta pin with an eye appears below the **H** marker.
+   The result still refers to Home.
+1. Drag the eye to the place you want to check.
+   The magenta sections on the map and in **Profile** now show the parts hidden from that position.
+   The setting **Eye height for the line of sight check** applies at the pin.
+1. Check the view back to Home as well.
+   **Home is not in sight** means the model blocks the line between the observer's eye and the ground at Home.
+   **View to Home unknown** means that line could not be checked.
+   The line to Home adds nothing to the route length or the climb estimate.
+1. Select **Back to Home** to remove the pin and check from Home again.
+
+Moving the pin leaves Home, waypoint altitudes and the clearance check unchanged.
+Until you drag the pin it follows Home.
+Once you have moved it, changing Home leaves the observer in place and recalculates the route.
+Turning the check off hides the pin until you turn it on again.
+Opening a different plan clears the pin. It is never saved in a plan.
+
+To compare a second observer's view, move the pin to each position in turn.
+The panel shows one viewpoint at a time. It does not combine the results.
+Check the surroundings at each site. In a wooded area the terrain model may place the observer above the treetops.
+When using [local tree and building heights](#obstacles), include the area between the pin, Home and the route.
 
 ## Read the Terrain Profile
 
@@ -42,7 +69,7 @@ Include the area between home and the route.
   <img src="../../../assets/plan/line_of_sight/line_of_sight_panel.jpg" alt="The Profile view shows 2457 m hidden from home and a maximum height shortfall of 68 m" width="600" style="margin-inline: auto" />
 </p>
 
-In **Profile**, the upper edge of the magenta shading shows the lowest altitude visible from home in the model.
+In **Profile**, the upper edge of the magenta shading shows the lowest altitude visible from Home or the observer pin in the model.
 Where the flight path falls below that edge, the vertical gap shows how far below the sight line the vehicle would be.
 _QGroundControl_ marks a section as hidden when the gap exceeds 1 m.
 

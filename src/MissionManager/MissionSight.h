@@ -17,7 +17,7 @@
 class BackgroundJob;
 class MissionController;
 
-/// \brief Which stretches of the planned mission the terrain hides from somebody at the planned home position
+/// Which parts of a mission the terrain hides from Home or a point chosen in Plan View.
 ///
 /// TerrainSight has the geometry, and says what the terrain data does not have. Much of that stands close to the
 /// observer, so more can be hidden than this tells.
@@ -36,6 +36,9 @@ class MissionSight : public QObject
     // clang-format off
     Q_PROPERTY(MissionController* missionController READ missionController WRITE setMissionController NOTIFY missionControllerChanged)
     Q_PROPERTY(bool               enabled           READ enabled           WRITE setEnabled           NOTIFY enabledChanged)
+    Q_PROPERTY(QGeoCoordinate     observer          READ observer          WRITE setObserver          NOTIFY observerChanged)
+    Q_PROPERTY(QGeoCoordinate     observerPosition  READ observerPosition                             NOTIFY observerPositionChanged)
+    Q_PROPERTY(HomeVisibility     homeVisibility    READ homeVisibility                               NOTIFY resultChanged)
     Q_PROPERTY(double             observerHeight    READ observerHeight    WRITE setObserverHeight    NOTIFY observerHeightChanged)  ///< Of the eyes or the antenna, meters above the terrain
 
     Q_PROPERTY(bool               useObstacles      READ useObstacles      WRITE setUseObstacles      NOTIFY useObstaclesChanged)
@@ -70,6 +73,15 @@ public:
     };
     Q_ENUM(Status)
 
+    /// Sight from the pin to the ground at Home.
+    enum class HomeVisibility
+    {
+        Unknown,
+        Blocked,
+        InSight,
+    };
+    Q_ENUM(HomeVisibility)
+
     /// A point of the flight path counts as hidden once it is this far below the lowest altitude in sight. The terrain
     /// data cannot tell less than that.
     static constexpr double kMinHiddenDepthMeters = 1;
@@ -81,6 +93,12 @@ public:
     bool enabled() const { return _enabled; }
 
     void setEnabled(bool enabled);
+
+    /// An invalid pin follows Home. A valid pin belongs only to the current plan view.
+    QGeoCoordinate observer() const { return _observer; }
+    void setObserver(const QGeoCoordinate& observer);
+    QGeoCoordinate observerPosition() const;
+    HomeVisibility homeVisibility() const { return _check.homeVisibility; }
 
     double observerHeight() const { return _observerHeight; }
 
@@ -118,6 +136,8 @@ public:
 signals:
     void missionControllerChanged();
     void enabledChanged();
+    void observerChanged();
+    void observerPositionChanged();
     void observerHeightChanged();
     void useObstaclesChanged();
     void obstacleFolderChanged();
@@ -149,6 +169,7 @@ private:
     struct Check
     {
         Status status = Status::Off;
+        HomeVisibility homeVisibility = HomeVisibility::Unknown;
         double hiddenFraction = qQNaN();
         double hiddenDistance = 0;
         double climbNeeded = 0;
@@ -164,6 +185,7 @@ private:
     /// Forgets the mission, with all results and all work on it
     void _startOver();
     void _connectProfile();
+    void _observerMoved();
     void _missionChanged();
     /// For a change of something else than the mission
     void _checkAgain();
@@ -181,6 +203,8 @@ private:
 
     QPointer<MissionController> _missionController;
     bool _enabled = false;
+    QGeoCoordinate _observer;
+    quint64 _observerRevision = 0;  ///< invalidates an in-flight check of the line back to Home
     double _observerHeight = 2;
     bool _useObstacles = false;
     QString _obstacleFolder;
