@@ -32,12 +32,12 @@ void CameraSectionTest::init()
                     true, false));
     _validTimeItem = new SimpleMissionItem(
         planController(),
-        false,                           // flyView
+        false,                         // flyView
         MissionItem(0, MAV_CMD_IMAGE_START_CAPTURE, MAV_FRAME_MISSION,
-                    0,                   // Reserved, must be 0
-                    48,                  // time interval
-                    0,                   // 0 = capture forever
-                    NAN, NAN, NAN, NAN,  // Reserved
+                    0,                 // Reserved, must be 0
+                    48,                // time interval
+                    0,                 // 0 = capture forever
+                    0, NAN, NAN, NAN,  // Reserved
                     true, false));
     _validDistanceItem = new SimpleMissionItem(
         planController(),
@@ -54,7 +54,7 @@ void CameraSectionTest::init()
                     MAV_CMD_VIDEO_START_CAPTURE, MAV_FRAME_MISSION,
                     0,                              // Reserved (Set to 0)
                     VIDEO_CAPTURE_STATUS_INTERVAL,  // CAMERA_CAPTURE_STATUS (default to every 5 seconds)
-                    NAN, NAN, NAN, NAN, NAN,        // param 3-7 reserved
+                    0, 0, NAN, NAN, NAN,            // param 3-7 not used
                     true,                           // autocontinue
                     false));                        // isCurrentItem
     _validCameraPhotoModeItem = new SimpleMissionItem(
@@ -347,9 +347,10 @@ void CameraSectionTest::_testItemCount()
         _spyCamera->clearAllSignals();
         // Set to new action
         _cameraSection->cameraAction()->setRawValue(cameraAction);
-        QCOMPARE(_cameraSection->itemCount(), 1);
+        const int expectedCount = (cameraAction == CameraSection::StopTakingPhotos) ? CameraSection::stopTakingPhotosCommandCount() : 1;
+        QCOMPARE(_cameraSection->itemCount(), expectedCount);
         QVERIFY(_spySection->emitted("itemCountChanged"));
-        QCOMPARE(_spySection->argument<int>("itemCountChanged"), 1);
+        QCOMPARE(_spySection->argument<int>("itemCountChanged"), expectedCount);
         _spySection->clearAllSignals();
         _spyCamera->clearAllSignals();
     }
@@ -416,7 +417,6 @@ void CameraSectionTest::_testAppendSectionItems()
     _cameraSection->cameraAction()->setRawValue(CameraSection::CameraActionNone);
 
     _cameraSection->cameraAction()->setRawValue(CameraSection::StopTakingPhotos);
-    QCOMPARE(_cameraSection->itemCount(), 1);
     QVERIFY_NO_FAILURE(_checkSectionItems(*_cameraSection, {&_validStopDistanceItem->missionItem(), &_validStopTimeItem->missionItem()}));
     _cameraSection->cameraAction()->setRawValue(CameraSection::CameraActionNone);
 
@@ -552,8 +552,21 @@ void CameraSectionTest::_testScanForStartVideoSection()
     */
     QVERIFY_NO_FAILURE(_verifyScanAccepts(_validStartVideoItem));
     QCOMPARE(_cameraSection->cameraAction()->rawValue().toInt(), (int) CameraSection::TakeVideo);
+    // A downloaded item has the interval as a float, or 0 from ArduPilot which doesn't store it
+    for (const double interval : {static_cast<double>(static_cast<float>(VIDEO_CAPTURE_STATUS_INTERVAL)), 0.0}) {
+        SimpleMissionItem downloadedItem(planController(), false /* flyView */, _validStartVideoItem->missionItem());
+        downloadedItem.missionItem().setParam2(interval);
+        _cameraSection->cameraAction()->setRawValue(CameraSection::CameraActionNone);
+        QVERIFY_NO_FAILURE(_verifyScanAccepts(&downloadedItem));
+        QCOMPARE(_cameraSection->cameraAction()->rawValue().toInt(), (int) CameraSection::TakeVideo);
+    }
+    // Earlier versions of QGC sent NaN for the target camera
+    SimpleMissionItem noCameraItem(planController(), false /* flyView */, _validStartVideoItem->missionItem());
+    noCameraItem.missionItem().setParam3(qQNaN());
+    QVERIFY_NO_FAILURE(_verifyScanAccepts(&noCameraItem));
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validStartVideoItem, &MissionItem::setParam3, 1));                                  // must target all cameras
     QVERIFY_NO_FAILURE(_verifyScanRejects(_validStartVideoItem, &MissionItem::setParam1, 10));                                 // Reserved (must be 0)
-    QVERIFY_NO_FAILURE(_verifyScanRejects(_validStartVideoItem, &MissionItem::setParam2, VIDEO_CAPTURE_STATUS_INTERVAL + 1));  // must be VIDEO_CAPTURE_STATUS_INTERVAL
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validStartVideoItem, &MissionItem::setParam2, VIDEO_CAPTURE_STATUS_INTERVAL + 1));  // must be VIDEO_CAPTURE_STATUS_INTERVAL or 0
 }
 
 void CameraSectionTest::_testScanForStopVideoSection()
@@ -565,6 +578,11 @@ void CameraSectionTest::_testScanForStopVideoSection()
     */
     QVERIFY_NO_FAILURE(_verifyScanAccepts(_validStopVideoItem));
     QCOMPARE(_cameraSection->cameraAction()->rawValue().toInt(), (int) CameraSection::StopTakingVideo);
+    // Earlier versions of QGC sent NaN for the target camera
+    SimpleMissionItem noCameraItem(planController(), false /* flyView */, _validStopVideoItem->missionItem());
+    noCameraItem.missionItem().setParam2(qQNaN());
+    QVERIFY_NO_FAILURE(_verifyScanAccepts(&noCameraItem));
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validStopVideoItem, &MissionItem::setParam2, 1));   // must target all cameras
     QVERIFY_NO_FAILURE(_verifyScanRejects(_validStopVideoItem, &MissionItem::setParam1, 10));  // must be 0
 }
 
@@ -718,7 +736,7 @@ SimpleMissionItem* CameraSectionTest::createValidStopVideoItem(PlanMasterControl
 {
     return new SimpleMissionItem(masterController,
                                  false,  // flyView
-                                 MissionItem(0, MAV_CMD_VIDEO_STOP_CAPTURE, MAV_FRAME_MISSION, 0, qQNaN(), qQNaN(), qQNaN(), qQNaN(), qQNaN(), qQNaN(), true, false));
+                                 MissionItem(0, MAV_CMD_VIDEO_STOP_CAPTURE, MAV_FRAME_MISSION, 0, 0, 0, 0, qQNaN(), qQNaN(), qQNaN(), true, false));
 }
 
 SimpleMissionItem* CameraSectionTest::createValidStopDistanceItem(PlanMasterController* masterController)
@@ -732,7 +750,7 @@ SimpleMissionItem* CameraSectionTest::createValidStopTimeItem(PlanMasterControll
 {
     return new SimpleMissionItem(masterController,
                                  false,  // flyView
-                                 MissionItem(1, MAV_CMD_IMAGE_STOP_CAPTURE, MAV_FRAME_MISSION, 0, qQNaN(), qQNaN(), qQNaN(), qQNaN(), qQNaN(), qQNaN(), true, false));
+                                 MissionItem(1, MAV_CMD_IMAGE_STOP_CAPTURE, MAV_FRAME_MISSION, 0, 0, 0, 0, qQNaN(), qQNaN(), qQNaN(), true, false));
 }
 
 SimpleMissionItem* CameraSectionTest::createInvalidStopVideoItem(PlanMasterController* masterController)

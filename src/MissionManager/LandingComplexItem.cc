@@ -33,12 +33,10 @@ LandingComplexItem::LandingComplexItem(PlanMasterController* masterController, b
 
 void LandingComplexItem::_init(void)
 {
-    // Off by default for ArduPilot, which did not always support camera commands
-    const bool apmFirmware = _masterController->controllerVehicle()->apmFirmware();
-    if (apmFirmware || !_firmwareSupportsStopPhotos()) {
+    if (!_firmwareSupportsStopPhotos()) {
         stopTakingPhotos()->setRawValue(false);
     }
-    if (apmFirmware || !_firmwareSupportsStopVideo()) {
+    if (!_firmwareSupportsStopVideo()) {
         stopTakingVideo()->setRawValue(false);
     }
 
@@ -74,6 +72,7 @@ void LandingComplexItem::_init(void)
     connect(this, &LandingComplexItem::landingCoordinateChanged, this, &LandingComplexItem::_setDirty);
     connect(this, &LandingComplexItem::altitudesAreRelativeChanged, this, &LandingComplexItem::_setDirty);
 
+    connect(useDoChangeSpeed(), &Fact::valueChanged, this, &LandingComplexItem::_signalLastSequenceNumberChanged);
     connect(stopTakingPhotos(), &Fact::valueChanged, this, &LandingComplexItem::_signalLastSequenceNumberChanged);
     connect(stopTakingVideo(), &Fact::valueChanged, this, &LandingComplexItem::_signalLastSequenceNumberChanged);
 
@@ -343,8 +342,9 @@ int LandingComplexItem::lastSequenceNumber(void) const
     // Fixed items are:
     //  land start, loiter, land
     // Optional items are:
-    //  stop photos/video
-    return _sequenceNumber + 2 + (stopTakingPhotos()->rawValue().toBool() ? 2 : 0) + (stopTakingVideo()->rawValue().toBool() ? 1 : 0);
+    //  approach speed, stop photos/video
+    return _sequenceNumber + 2 + (useDoChangeSpeed()->rawValue().toBool() ? 1 : 0) + (stopTakingPhotos()->rawValue().toBool() ? CameraSection::stopTakingPhotosCommandCount() : 0) +
+        (stopTakingVideo()->rawValue().toBool() ? CameraSection::stopTakingVideoCommandCount() : 0);
 }
 
 void LandingComplexItem::appendMissionItems(QList<MissionItem*>& items, QObject* missionItemParent)
@@ -406,7 +406,7 @@ MissionItem* LandingComplexItem::_createDoLandStartItem(int seqNum, QObject* par
     return doLandStartItem;
 }
 
-MissionItem* LandingComplexItem::_createDoChangeSpeedItem(int speedType, int speedValue, int throttlePercentage, int seqNum, QObject* parent)
+MissionItem* LandingComplexItem::_createDoChangeSpeedItem(int speedType, double speedValue, int throttlePercentage, int seqNum, QObject* parent)
 {
     return new MissionItem(
         seqNum++,                                   // sequence number

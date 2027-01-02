@@ -69,9 +69,7 @@ void SectionTest::_checkSectionItems(Section& section, const QList<const Mission
 {
     int sequence = 0;
     QList<MissionItem*> items;
-    if (expected.isEmpty()) {
-        QCOMPARE(section.itemCount(), 0);
-    }
+    QCOMPARE(section.itemCount(), expected.size());
     section.appendSectionItems(items, this, sequence);
     QCOMPARE(items.size(), expected.size());
     QCOMPARE(sequence, expected.size());
