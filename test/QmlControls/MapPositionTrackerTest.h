@@ -10,6 +10,7 @@ private slots:
     void _vehicleOneShot();
     void _gcsOneShotNoVehicle();
     void _gcsOneShotSuppressedAfterVehicle();
+    void _gcsOneShotWithValidVehicle_data();
     void _gcsOneShotWithValidVehicle();
     void _externalFirstReceivedSuppressesOneShot();
     void _activeGatesAndReevaluates();

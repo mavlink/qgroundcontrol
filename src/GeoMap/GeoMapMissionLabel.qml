@@ -41,10 +41,10 @@ GeoMapItem {
     readonly property var _camera: scene ? scene.camera : null
 
     // Constant apparent size, same technique as GeoMapWaypointItem: scene
-    // units per screen pixel at the camera's look-at distance. Built-in
+    // units per screen pixel at the marker's view depth. Built-in
     // QtQuick3D meshes are 100 units across.
     readonly property real _modelScale: _camera
-        ? root._indicatorSize * _camera.distance * _camera.unitsPerPixelAtUnitDistance / 100
+        ? root._indicatorSize * (root.viewDepth > 0 ? root.viewDepth : _camera.distance) * _camera.unitsPerPixelAtUnitDistance / 100
         : 1
 
     readonly property real _groundOpacity: root.groundMarker && root.scene ? root.scene.terrainScale : 0

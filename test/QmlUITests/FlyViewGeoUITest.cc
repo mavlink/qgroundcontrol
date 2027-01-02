@@ -63,6 +63,7 @@
 #include "SimpleMissionItem.h"
 #include "Support/GPSTestHelpers.h"
 #include "SurfacePatchModel.h"
+#include "TerrainTest.h"
 #include "TileMath.h"
 #include "Vehicle.h"
 #include "VideoSettings.h"
@@ -1375,6 +1376,164 @@ void FlyViewGeoUITest::_testFitAirborneRtkVehicle()
                         QTRY_VERIFY_WITH_TIMEOUT(pin->rotation() == 0 && home->rotation() == 0, TestTimeout::mediumMs());
                         QCOMPARE(pin->property("stemExtension").toDouble(), 0.0);
                         QCOMPARE(home->property("stemExtension").toDouble(), 0.0);
+                    });
+}
+
+void FlyViewGeoUITest::_testKeepCenteredAirborneVehicleAtViewportCenter_data()
+{
+    QTest::addColumn<GeoMapCamera::Mode>("mode");
+    QTest::addColumn<qreal>("tilt");
+    QTest::addColumn<qreal>("distance");
+    QTest::addColumn<bool>("zoomCapped");
+    QTest::addColumn<qreal>("altitude");
+    QTest::addColumn<bool>("overSlope");
+    QTest::addColumn<qreal>("heading");
+    QTest::addRow("2D") << GeoMapCamera::Mode::Mode2D << 0.0 << 300.0 << false << 100.0 << false << 0.0;
+    // #15741: the ground point under the vehicle was centered instead
+    QTest::addRow("3D tilted") << GeoMapCamera::Mode::Mode3D << 55.0 << 300.0 << false << 100.0 << false << 0.0;
+    // The camera must stop before it passes an airborne vehicle
+    QTest::addRow("3D close zoom capped") << GeoMapCamera::Mode::Mode3D << 55.0 << 50.0 << true << 100.0 << false << 0.0;
+    // The cap is far out, where the near plane has receded past the fixed clearance
+    QTest::addRow("3D steep tilt high vehicle") << GeoMapCamera::Mode::Mode3D << 85.0 << 50.0 << false << 1500.0 << false << 0.0;
+    // The pivot settles to the terrain under the solved center, which a slope puts at another height
+    QTest::addRow("3D over sloped terrain") << GeoMapCamera::Mode::Mode3D << 55.0 << 300.0 << false << 800.0 << true << 0.0;
+    // At the cap the vehicle is close to the eye, so a small pivot mismatch along the slope is many pixels
+    QTest::addRow("3D close zoom along slope") << GeoMapCamera::Mode::Mode3D << 55.0 << 50.0 << false << 550.0 << true << 90.0;
+}
+
+void FlyViewGeoUITest::_testKeepCenteredAirborneVehicleAtViewportCenter()
+{
+    QFETCH(GeoMapCamera::Mode, mode);
+    QFETCH(qreal, tilt);
+    QFETCH(qreal, distance);
+    QFETCH(bool, zoomCapped);
+    QFETCH(qreal, altitude);
+    QFETCH(bool, overSlope);
+    QFETCH(qreal, heading);
+    auto* settings = SettingsManager::instance()->flyViewSettings();
+    settings->keepMapCenteredOnVehicle()->setRawValue(true);
+    settings->geoMapCameraMode()->setRawValue(static_cast<int>(mode));
+    runWithMockLink([] { return MockLink::startPX4MockLink(); },
+                    [this, tilt, distance, zoomCapped, altitude, overSlope, heading](QPointer<MockLink> link, Vehicle* vehicle) {
+                        auto* adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewMapAdapter"), TestTimeout::longMs());
+                        QVERIFY(adapter && link);
+                        auto* map = adapter->property("geoMap").value<QQuickItem*>();
+                        QVERIFY(map);
+                        auto* camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
+                        auto* aircraft = qobject_cast<GeoMapItem*>(findItem(map, QStringLiteral("flyViewVehicleMarker")));
+                        QVERIFY(camera && aircraft);
+                        QVERIFY(waitForMapVehiclePosition(map));
+                        QTRY_VERIFY_WITH_TIMEOUT(vehicle->homePosition().isValid(), TestTimeout::longMs());
+                        QVERIFY(QMetaObject::invokeMethod(map, "completeCameraAnimations"));
+                        const auto launch = vehicle->homePosition();
+                        camera->lookAt(launch, heading, tilt, distance);
+                        const auto offCenter = [map, aircraft] { return QLineF(aircraft->mapToItem(map, aircraft->anchorPoint()), map->boundingRect().center()).length(); };
+                        const auto viewDepth = [camera, aircraft] {
+                            return QVector3D::dotProduct(aircraft->scenePosition() - camera->scenePosition(), camera->sceneRotation().rotatedVector(QVector3D(0, 0, -1)));
+                        };
+                        // Checked synchronously, before the next mock position puts the vehicle back on the ground
+                        const auto sendAirbornePosition = [link, vehicle, &launch, altitude](const QGeoCoordinate& coordinate) {
+                            mavlink_message_t position{};
+                            mavlink_msg_global_position_int_pack(
+                                vehicle->id(), vehicle->defaultComponentId(), &position, 1, qRound(coordinate.latitude() * 1e7), qRound(coordinate.longitude() * 1e7),
+                                qRound((launch.altitude() + altitude) * 1000), qRound(altitude * 1000), 0, 0, 0, 0);
+                            auto* protocol = MAVLinkProtocol::instance();
+                            emit protocol->messageReceived(link, position);
+                        };
+
+                        auto* positionTracker = map->property("positionTracker").value<MapPositionTracker*>();
+                        auto* patchModel = map->findChild<SurfacePatchModel*>(QStringLiteral("geoMapPatchModel"));
+                        QVERIFY(positionTracker && patchModel);
+
+                        const auto target = overSlope ? UnitTestTerrainData::linearSlopeRegion.center() : launch.atDistanceAndAzimuth(30, 90);
+                        sendAirbornePosition(target);
+                        QCOMPARE_LT(vehicle->coordinate().distanceTo(target), 0.1);
+                        QVERIFY(aircraft->projected());
+                        QCOMPARE_LT(offCenter(), 1.0);
+                        if (overSlope) {
+                            // Re-sent while waiting for terrain tiles: MockLink's own position reports would move the vehicle home
+                            const auto heldOverSlope = [&] {
+                                sendAirbornePosition(target);
+                                return (patchModel->terrainDataHeightAt(camera->center()) > 100) && (offCenter() < 1.0);
+                            };
+                            QTRY_VERIFY_WITH_TIMEOUT(heldOverSlope(), TestTimeout::longMs());
+                        }
+                        QCOMPARE_GT(viewDepth(), camera->clipNear());
+
+                        // The centering offset depends on tilt and terrain scale, so a mode switch recenters a hovering vehicle
+                        const auto startMode = camera->mode();
+                        for (const auto switchedMode : {(startMode == GeoMapCamera::Mode::Mode3D) ? GeoMapCamera::Mode::Mode2D : GeoMapCamera::Mode::Mode3D, startMode}) {
+                            camera->setMode(switchedMode);
+                            QVERIFY(QMetaObject::invokeMethod(map, "completeCameraAnimations"));
+                            QVERIFY(aircraft->projected());
+                            QCOMPARE_LT(offCenter(), 1.0);
+                        }
+
+                        // At the zoom cap the vehicle is close to the eye, where any pivot mismatch left by the solve shows the most
+                        camera->setDistance(distance);
+                        QCOMPARE_LT(offCenter(), 1.0);
+
+                        // The offset also turns with heading, as during the compass button's heading animation
+                        camera->setHeading(camera->heading() + 30);
+                        QCOMPARE_LT(offCenter(), 1.0);
+
+                        // Refined terrain moves the camera pivot, so the follow target is solved again
+                        QSignalSpy centerSpy(positionTracker, &MapPositionTracker::centerMap);
+                        emit patchModel->terrainDataChanged();
+                        QVERIFY(!centerSpy.isEmpty());
+                        QVERIFY(centerSpy.last().at(2).toBool());
+
+                        if (zoomCapped) {
+                            QVERIFY(camera->distance() > distance);
+                            camera->setDistance(distance);
+                            QVERIFY(camera->distance() > distance);
+                            QCOMPARE_LT(offCenter(), 1.0);
+
+                            // The 3D model keeps its apparent size at its own depth, well short of the capped look-at distance
+                            auto* model = aircraft->node3D();
+                            QVERIFY(model);
+                            const qreal depth = viewDepth();
+                            QCOMPARE_LT(depth, camera->distance() / 2);
+                            const qreal apparentPixels = model->property("scale").value<QVector3D>().x() * 100 / (depth * camera->unitsPerPixelAtUnitDistance());
+                            QCOMPARE_LT(qAbs(apparentPixels - aircraft->property("size").toReal()), 0.5);
+
+                            // The cap must hold against the lower pivot the camera settles to at the new center
+                            auto* scene = map->findChild<QObject*>(QStringLiteral("geoMapScene"));
+                            QVERIFY(scene);
+                            const qreal verticalScale = scene->property("verticalScale").toReal();
+                            camera->setCenterElevation(camera->centerElevation() + (60.0 * verticalScale));
+                            camera->setDistance(distance);
+                            sendAirbornePosition(target.atDistanceAndAzimuth(20, 0));
+                            QVERIFY(aircraft->projected());
+                            QCOMPARE_LT(offCenter(), 1.0);
+
+                            const auto trackedBeforeBiasChange = map->property("_trackedVehicleCoordinate").value<QGeoCoordinate>();
+                            const qreal distanceBeforeBiasChange = camera->distance();
+                            const qreal terrainBias = map->property("_homeTerrainBias").toReal();
+                            const qreal markerTerrainBias = aircraft->property("_homeTerrainBias").toReal();
+                            QVERIFY(map->setProperty("_homeTerrainBias", terrainBias + 50.0));
+                            QVERIFY(aircraft->setProperty("_homeTerrainBias", markerTerrainBias + 50.0));
+                            const auto trackedAfterBiasChange = map->property("_trackedVehicleCoordinate").value<QGeoCoordinate>();
+                            QCOMPARE_LT(qAbs(trackedAfterBiasChange.altitude() - trackedBeforeBiasChange.altitude() - 50.0), 0.01);
+                            QVERIFY(camera->distance() > distanceBeforeBiasChange + 50.0);
+                            QVERIFY(aircraft->projected());
+                            QCOMPARE_LT(offCenter(), 1.0);
+
+                            // Re-anchoring changes verticalScale, so the follow target is solved again
+                            QSignalSpy originSpy(scene, SIGNAL(sceneOriginChanged()));
+                            camera->setCenter(QGeoCoordinate(80.0, target.longitude()));
+                            QVERIFY(!originSpy.isEmpty());
+                            QVERIFY(aircraft->projected());
+                            QCOMPARE_LT(offCenter(), 1.0);
+
+                            positionTracker->pauseFollowing();
+                            camera->setDistance(distance);
+                            QCOMPARE(camera->distance(), distance);
+                            const auto centerBeforePausedBiasChange = camera->center();
+                            QVERIFY(map->setProperty("_homeTerrainBias", terrainBias + 100.0));
+                            QCOMPARE(camera->center(), centerBeforePausedBiasChange);
+                            QCOMPARE(camera->distance(), distance);
+                        }
                     });
 }
 

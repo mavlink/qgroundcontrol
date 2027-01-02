@@ -24,6 +24,7 @@ void MapPositionTrackerTest::_vehicleOneShot()
     QCOMPARE(centerSpy.count(), 1);
     QCOMPARE(centerSpy.last().at(0).value<QGeoCoordinate>(), kVehicleCoord);
     QCOMPARE(centerSpy.last().at(1).toBool(), true);
+    QCOMPARE(centerSpy.last().at(2).toBool(), true);
     QVERIFY(tracker.firstVehiclePositionReceived());
 
     // One-shot: further updates don't center (no follow mode active)
@@ -62,8 +63,17 @@ void MapPositionTrackerTest::_gcsOneShotSuppressedAfterVehicle()
     QCOMPARE(centerSpy.count(), 1);
 }
 
+void MapPositionTrackerTest::_gcsOneShotWithValidVehicle_data()
+{
+    QTest::addColumn<QGeoCoordinate>("gcsCoordinate");
+    QTest::addRow("distinct coordinates") << kGcsCoord;
+    QTest::addRow("coincident coordinates") << kVehicleCoord;
+}
+
 void MapPositionTrackerTest::_gcsOneShotWithValidVehicle()
 {
+    QFETCH(QGeoCoordinate, gcsCoordinate);
+
     // A valid but not-yet-centered vehicle position suppresses GCS centering
     // unless the map keeps following the vehicle anyway
     MapPositionTracker tracker;
@@ -80,9 +90,10 @@ void MapPositionTrackerTest::_gcsOneShotWithValidVehicle()
     followTracker.setCenterGCSWhenVehicleValid(true);
     followTracker.setVehicleCoordinate(kVehicleCoord);
 
-    followTracker.setGcsPosition(kGcsCoord);
+    followTracker.setGcsPosition(gcsCoordinate);
     QCOMPARE(followCenterSpy.count(), 1);
-    QCOMPARE(followCenterSpy.last().at(0).value<QGeoCoordinate>(), kGcsCoord);
+    QCOMPARE(followCenterSpy.last().at(0).value<QGeoCoordinate>(), gcsCoordinate);
+    QCOMPARE(followCenterSpy.last().at(2).toBool(), false);
 }
 
 void MapPositionTrackerTest::_externalFirstReceivedSuppressesOneShot()
@@ -178,20 +189,33 @@ void MapPositionTrackerTest::_interactionPausesAndResumes()
     tracker.setResumeDelayMsForTest(50);
     QSignalSpy centerSpy(&tracker, &MapPositionTracker::centerMap);
     tracker.setKeepVehicleCentered(true);
+    QVERIFY(!tracker.shouldFollowVehicle());
 
     tracker.setUserInteracting(true);
     tracker.setVehicleCoordinate(kVehicleCoord);
+    QVERIFY(!tracker.shouldFollowVehicle());
+    tracker.centerVehicleIfFollowing();
     QCOMPARE(centerSpy.count(), 0);
 
     // Cooldown still pauses following right after the interaction ends
     tracker.setUserInteracting(false);
     tracker.setVehicleCoordinate(kVehicleCoord2);
+    tracker.centerVehicleIfFollowing();
     QCOMPARE(centerSpy.count(), 0);
 
     // Cooldown expiry recenters on the vehicle
     QTRY_COMPARE_WITH_TIMEOUT(centerSpy.count(), 1, TestTimeout::mediumMs());
     QCOMPARE(centerSpy.last().at(0).value<QGeoCoordinate>(), kVehicleCoord2);
     QCOMPARE(centerSpy.last().at(1).toBool(), false);
+    QVERIFY(tracker.shouldFollowVehicle());
+
+    tracker.centerVehicleIfFollowing();
+    QCOMPARE(centerSpy.count(), 2);
+    QCOMPARE(centerSpy.last().at(0).value<QGeoCoordinate>(), kVehicleCoord2);
+    QCOMPARE(centerSpy.last().at(2).toBool(), true);
+
+    tracker.setActive(false);
+    QVERIFY(!tracker.shouldFollowVehicle());
 }
 
 void MapPositionTrackerTest::_repeatedPauseFollowing()
